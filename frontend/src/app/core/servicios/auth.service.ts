@@ -57,7 +57,7 @@ export class ServicioAutenticacion {
         tokenRefresco ? { tokenRefresco } : null,
         { headers: this.obtenerEncabezadosAutenticacion() }
       )
-      .pipe(tap(() => this.eliminarTokens()));
+      .pipe(tap(() => this.limpiarTokens()));
   }
 
   olvideContrasena(correo: string): Observable<RespuestaMensaje> {
@@ -116,8 +116,17 @@ export class ServicioAutenticacion {
   }
 
   obtenerRolActual(): RolUsuario | null {
-    const tokenAcceso = localStorage.getItem(this.claveTokenAcceso);
+    const tokenAcceso = this.obtenerTokenAcceso();
     return tokenAcceso ? this.decodificarPayload(tokenAcceso)?.rol ?? null : null;
+  }
+
+  obtenerTokenAcceso(): string | null {
+    return localStorage.getItem(this.claveTokenAcceso);
+  }
+
+  limpiarTokens(): void {
+    localStorage.removeItem(this.claveTokenAcceso);
+    localStorage.removeItem(this.claveTokenRefresco);
   }
 
   private guardarTokens(tokens: RespuestaTokens): void {
@@ -125,13 +134,8 @@ export class ServicioAutenticacion {
     localStorage.setItem(this.claveTokenRefresco, tokens.tokenRefresco);
   }
 
-  private eliminarTokens(): void {
-    localStorage.removeItem(this.claveTokenAcceso);
-    localStorage.removeItem(this.claveTokenRefresco);
-  }
-
   private obtenerEncabezadosAutenticacion(): HttpHeaders | undefined {
-    const tokenAcceso = localStorage.getItem(this.claveTokenAcceso);
+    const tokenAcceso = this.obtenerTokenAcceso();
     return tokenAcceso ? new HttpHeaders({ Authorization: `Bearer ${tokenAcceso}` }) : undefined;
   }
 
