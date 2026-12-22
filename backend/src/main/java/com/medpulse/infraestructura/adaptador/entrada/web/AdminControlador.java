@@ -1,0 +1,159 @@
+package com.medpulse.infraestructura.adaptador.entrada.web;
+
+import com.medpulse.dominio.excepcion.ReglaNegocioExcepcion;
+import com.medpulse.dominio.modelo.RolUsuario;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.EspecialidadEntidadJpa;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.MedicoEntidadJpa;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.UsuarioEntidadJpa;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataEspecialidadRepositorio;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataMedicoRepositorio;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataUsuarioRepositorio;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
+public class AdminControlador {
+
+    private final SpringDataUsuarioRepositorio usuarioRepo;
+    private final SpringDataMedicoRepositorio medicoRepo;
+    private final SpringDataEspecialidadRepositorio especialidadRepo;
+    private final PasswordEncoder passwordEncoder;
+
+    public AdminControlador(SpringDataUsuarioRepositorio usuarioRepo, SpringDataMedicoRepositorio medicoRepo, SpringDataEspecialidadRepositorio especialidadRepo, PasswordEncoder passwordEncoder) {
+        this.usuarioRepo = usuarioRepo;
+        this.medicoRepo = medicoRepo;
+        this.especialidadRepo = especialidadRepo;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public record SolicitudCrearMedico(String nombreCompleto, String correo, String contrasenaTemporal, Integer especialidadId, String numeroColegiatura) {}
+    public record ResumenPacienteDto(UUID id, String nombreCompleto, String correo, boolean activo) {}
+    public record SolicitudActualizarPaciente(String nombreCompleto, String correo, Boolean activo) {}
+    public record ResumenMedicoAdminDto(UUID medicoId, UUID usuarioId, String nombreCompleto, String correo, Integer especialidadId, String especialidadNombre, String numeroColegiatura, boolean activo) {}
+    public record SolicitudActualizarMedico(String nombreCompleto, String correo, Integer especialidadId, String numeroColegiatura, Boolean activo) {}
+
+    @PostMapping("/medicos")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> crearMedico(@RequestBody SolicitudCrearMedico solicitud) {
+        if (usuarioRepo.existsByCorreo(solicitud.correo())) {
+            throw new ReglaNegocioExcepcion("El correo ya está registrado.");
+        }
+
+        EspecialidadEntidadJpa especialidad = especialidadRepo.findById(solicitud.especialidadId())
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Especialidad no encontrada."));
+
+        UsuarioEntidadJpa usuario = new UsuarioEntidadJpa();
+        usuario.setId(UUID.randomUUID());
+        usuario.setNombreCompleto(solicitud.nombreCompleto());
+        usuario.setCorreo(solicitud.correo());
+        usuario.setContrasenaHash(passwordEncoder.encode(solicitud.contrasenaTemporal()));
+        usuario.setRol(RolUsuario.MEDICO);
+        usuarioRepo.save(usuario);
+
+        MedicoEntidadJpa medico = new MedicoEntidadJpa();
+        medico.setId(UUID.randomUUID());
+        medico.setUsuario(usuario);
+        medico.setEspecialidad(especialidad);
+        medico.setNumeroColegiatura(solicitud.numeroColegiatura());
+        medicoRepo.save(medico);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "mensaje", "Médico registrado exitosamente.",
+                "medicoId", medico.getId(),
+                "correo", usuario.getCorreo(),
+                "colegiatura", medico.getNumeroColegiatura()
+        ));
+    }
+
+    // --- GESTIÓN DE PACIENTES (CLIENTES) ---
+    @GetMapping("/pacientes")
+    public ResponseEntity<List<ResumenPacienteDto>> listarPacientes(@RequestParam(required = false, defaultValue = "") String nombre) {
+        var lista = usuarioRepo.findByRolAndNombreCompletoContainingIgnoreCase(RolUsuario.PACIENTE, nombre.trim()).stream()
+                .map(u -> new ResumenPacienteDto(u.getId(), u.getNombreCompleto(), u.getCorreo(), u.isActivo())).toList();
+        return ResponseEntity.ok(lista);
+    }
+
+    @PutMapping("/pacientes/{usuarioId}")
+    public ResponseEntity<ResumenPacienteDto> actualizarPaciente(@PathVariable UUID usuarioId, @RequestBody SolicitudActualizarPaciente solicitud) {
+        UsuarioEntidadJpa usuario = usuarioRepo.findById(usuarioId).orElseThrow(() -> new ReglaNegocioExcepcion("Paciente no encontrado."));
+        actualizarDatosBaseUsuario(usuario, solicitud.correo(), solicitud.nombreCompleto(), solicitud.activo());
+
+        return ResponseEntity.ok(new ResumenPacienteDto(
+                usuario.getId(),
+                usuario.getNombreCompleto(),
+                usuario.getCorreo(),
+                usuario.isActivo()
+        ));
+    }
+
+    // --- GESTIÓN DE MÉDICOS ---
+    @GetMapping("/medicos")
+    public ResponseEntity<List<ResumenMedicoAdminDto>> listarMedicos(@RequestParam(required = false, defaultValue = "") String nombre) {
+        var lista = medicoRepo.findByUsuarioNombreCompletoContainingIgnoreCase(nombre.trim())
+                .stream()
+                .map(m -> new ResumenMedicoAdminDto(
+                        m.getId(),
+                        m.getUsuario().getId(),
+                        m.getUsuario().getNombreCompleto(),
+                        m.getUsuario().getCorreo(),
+                        m.getEspecialidad().getId(),
+                        m.getEspecialidad().getNombre(),
+                        m.getNumeroColegiatura(),
+                        m.getUsuario().isActivo()
+                ))
+                .toList();
+        return ResponseEntity.ok(lista);
+    }
+
+    @PutMapping("/medicos/{medicoId}")
+    @Transactional
+    public ResponseEntity<ResumenMedicoAdminDto> actualizarMedico(@PathVariable UUID medicoId, @RequestBody SolicitudActualizarMedico solicitud) {
+        MedicoEntidadJpa medico = medicoRepo.findById(medicoId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Médico no encontrado."));
+        UsuarioEntidadJpa usuario = medico.getUsuario();
+
+        actualizarDatosBaseUsuario(usuario, solicitud.correo(), solicitud.nombreCompleto(), solicitud.activo());
+
+        if (solicitud.especialidadId() != null) {
+            EspecialidadEntidadJpa esp = especialidadRepo.findById(solicitud.especialidadId()).orElseThrow(() -> new ReglaNegocioExcepcion("Especialidad no encontrada."));
+            medico.setEspecialidad(esp);
+        }
+        if (solicitud.numeroColegiatura() != null) {
+            medico.setNumeroColegiatura(solicitud.numeroColegiatura());
+        }
+        medicoRepo.save(medico);
+
+        return ResponseEntity.ok(new ResumenMedicoAdminDto(
+                medico.getId(),
+                usuario.getId(),
+                usuario.getNombreCompleto(),
+                usuario.getCorreo(),
+                medico.getEspecialidad().getId(),
+                medico.getEspecialidad().getNombre(),
+                medico.getNumeroColegiatura(),
+                usuario.isActivo()
+        ));
+    }
+
+    private void actualizarDatosBaseUsuario(UsuarioEntidadJpa usuario, String correo, String nombreCompleto, Boolean activo) {
+        if (correo != null && !correo.equalsIgnoreCase(usuario.getCorreo())) {
+            if (usuarioRepo.existsByCorreo(correo)) {
+                throw new ReglaNegocioExcepcion("El nuevo correo ya está en uso por otro usuario.");
+            }
+            usuario.setCorreo(correo);
+        }
+        if (nombreCompleto != null) usuario.setNombreCompleto(nombreCompleto);
+        if (activo != null) usuario.setActivo(activo);
+        usuarioRepo.save(usuario);
+    }
+}

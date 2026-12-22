@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: medpulse-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/medpulse_db}
+    username: ${DB_USER:medpulse_admin}
+    password: ${DB_PASSWORD:medpulse_secret_2026}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      password: ${REDIS_PASSWORD:redis_secret_2026}
+
+seguridad:
+  jwt:
+    clave-secreta: ${JWT_SECRET:ClaveSuperSecretaParaMedPulse2026ConMinimo256BitsDeLongitudSegura!}
+    expiracion-acceso-ms: 900000      # 15 minutos
+    expiracion-refresco-ms: 604800000 # 7 días

@@ -1,0 +1,50 @@
+services:
+  postgres-medpulse:
+    image: postgres:16-alpine
+    container_name: medpulse_postgres
+    environment:
+      POSTGRES_DB: medpulse_db
+      POSTGRES_USER: medpulse_admin
+      POSTGRES_PASSWORD: medpulse_secret_2026
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_medpulse_data:/var/lib/postgresql/data
+    networks:
+      - medpulse_red
+
+  redis-medpulse:
+    image: redis:7-alpine
+    container_name: medpulse_redis
+    command: redis-server --requirepass redis_secret_2026
+    ports:
+      - "6380:6379"
+    networks:
+      - medpulse_red
+  
+  backend-medpulse:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: medpulse_backend
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres-medpulse:5432/medpulse_db
+      DB_USER: medpulse_admin
+      DB_PASSWORD: medpulse_secret_2026
+      REDIS_HOST: redis-medpulse
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: redis_secret_2026
+    depends_on:
+      - postgres-medpulse
+      - redis-medpulse
+    networks:
+      - medpulse_red
+
+volumes:
+  postgres_medpulse_data:
+
+networks:
+  medpulse_red:
+    driver: bridge
