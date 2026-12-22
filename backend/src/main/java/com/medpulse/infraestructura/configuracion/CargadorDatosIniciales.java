@@ -20,11 +20,7 @@ public class CargadorDatosIniciales implements CommandLineRunner {
     private final SpringDataHorarioMedicoRepositorio horarioRepo;
     private final PasswordEncoder passwordEncoder;
 
-    public CargadorDatosIniciales(SpringDataEspecialidadRepositorio especialidadRepo,
-                                  SpringDataUsuarioRepositorio usuarioRepo,
-                                  SpringDataMedicoRepositorio medicoRepo,
-                                  SpringDataHorarioMedicoRepositorio horarioRepo,
-                                  PasswordEncoder passwordEncoder) {
+    public CargadorDatosIniciales(SpringDataEspecialidadRepositorio especialidadRepo,SpringDataUsuarioRepositorio usuarioRepo,SpringDataMedicoRepositorio medicoRepo,SpringDataHorarioMedicoRepositorio horarioRepo,PasswordEncoder passwordEncoder) {
         this.especialidadRepo = especialidadRepo;
         this.usuarioRepo = usuarioRepo;
         this.medicoRepo = medicoRepo;
