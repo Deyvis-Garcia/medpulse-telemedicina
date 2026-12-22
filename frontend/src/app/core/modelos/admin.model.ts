@@ -1,0 +1,50 @@
+export interface PacienteAdmin {
+  id: string;
+  nombreCompleto: string;
+  correo: string;
+  activo: boolean;
+}
+
+export interface MedicoAdmin {
+  medicoId: string;
+  usuarioId: string;
+  nombreCompleto: string;
+  correo: string;
+  especialidadId: number;
+  especialidadNombre: string;
+  numeroColegiatura: string;
+  activo: boolean;
+}
+
+export interface EspecialidadAdmin {
+  id: number;
+  nombre: string;
+  tarifaBase: number;
+}
+
+export interface DatosActualizarPaciente {
+  nombreCompleto: string;
+  correo: string;
+  activo: boolean;
+}
+
+export interface DatosActualizarMedico {
+  nombreCompleto: string;
+  correo: string;
+  activo: boolean;
+}
+
+export interface DatosCrearMedico {
+  nombreCompleto: string;
+  correo: string;
+  contrasenaTemporal: string;
+  especialidadId: number;
+  numeroColegiatura: string;
+}
+
+export interface RespuestaCrearMedico {
+  mensaje: string;
+  medicoId: string;
+  correo: string;
+  colegiatura: string;
+}

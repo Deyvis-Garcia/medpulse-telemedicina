@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { rolGuard } from './core/guards/rol.guard';
 
 export const routes: Routes = [
   {
@@ -17,6 +18,20 @@ export const routes: Routes = [
       import('./features/auth/recuperar-contrasena.component').then(
         (componente) => componente.RecuperarContrasenaComponent
       )
+  },
+  {
+    path: 'admin',
+    canActivate: [rolGuard],
+    data: { roles: ['ADMINISTRADOR'] },
+    children: [
+      {
+        path: 'panel',
+        loadComponent: () =>
+          import('./features/admin/panel-admin.component').then(
+            (componente) => componente.PanelAdminComponent
+          )
+      }
+    ]
   },
   {
     path: '',

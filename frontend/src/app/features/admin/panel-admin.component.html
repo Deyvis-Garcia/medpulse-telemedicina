@@ -1,0 +1,382 @@
+<main class="min-h-screen bg-slate-50 text-slate-800">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+      <a routerLink="/admin/panel" class="inline-flex items-center gap-3 text-lg font-bold tracking-tight text-slate-900">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M3 12h4l2.2-6 4.1 12 2.2-6H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        MedPulse
+      </a>
+      <span class="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-700">
+        Administrador
+      </span>
+    </div>
+  </header>
+
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div class="mb-8">
+      <p class="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">Gestión de usuarios</p>
+      <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Panel de administración</h1>
+      <p class="mt-2 text-sm leading-6 text-slate-500">Administra pacientes, médicos y sus datos de acceso.</p>
+    </div>
+
+    @if (mensajeExito) {
+      <div role="status" class="mb-6 flex items-start justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <span>{{ mensajeExito }}</span>
+        <button type="button" class="font-semibold hover:text-emerald-950" (click)="mensajeExito = null" aria-label="Cerrar mensaje">
+          Cerrar
+        </button>
+      </div>
+    }
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 px-4 sm:px-6">
+        <nav class="-mb-px flex gap-6" aria-label="Secciones de administración">
+          <button
+            type="button"
+            [attr.aria-selected]="pestanaActiva === 'pacientes'"
+            [class.border-blue-700]="pestanaActiva === 'pacientes'"
+            [class.text-blue-700]="pestanaActiva === 'pacientes'"
+            [class.border-transparent]="pestanaActiva !== 'pacientes'"
+            [class.text-slate-500]="pestanaActiva !== 'pacientes'"
+            class="border-b-2 px-1 py-4 text-sm font-semibold transition hover:text-blue-700"
+            (click)="seleccionarPestana('pacientes')"
+          >
+            Pacientes
+            <span class="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ pacientes.length }}</span>
+          </button>
+          <button
+            type="button"
+            [attr.aria-selected]="pestanaActiva === 'medicos'"
+            [class.border-blue-700]="pestanaActiva === 'medicos'"
+            [class.text-blue-700]="pestanaActiva === 'medicos'"
+            [class.border-transparent]="pestanaActiva !== 'medicos'"
+            [class.text-slate-500]="pestanaActiva !== 'medicos'"
+            class="border-b-2 px-1 py-4 text-sm font-semibold transition hover:text-blue-700"
+            (click)="seleccionarPestana('medicos')"
+          >
+            Médicos
+            <span class="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ medicos.length }}</span>
+          </button>
+        </nav>
+      </div>
+
+      @if (pestanaActiva === 'pacientes') {
+        <div class="p-4 sm:p-6">
+          <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Pacientes</h2>
+              <p class="mt-1 text-sm text-slate-500">Busca y actualiza la información de las cuentas de paciente.</p>
+            </div>
+            <form class="flex w-full gap-2 sm:max-w-md" (submit)="cargarPacientes(); $event.preventDefault()">
+              <label class="sr-only" for="buscar-pacientes">Buscar pacientes por nombre</label>
+              <input
+                id="buscar-pacientes"
+                type="search"
+                [formControl]="busquedaPacientes"
+                placeholder="Buscar por nombre..."
+                class="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+              />
+              <button
+                type="submit"
+                [disabled]="cargandoPacientes"
+                (click)="cargarPacientes()"
+                class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60"
+              >
+                Buscar
+              </button>
+            </form>
+          </div>
+
+          @if (errorPacientes) {
+            <div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {{ errorPacientes }}
+            </div>
+          }
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full min-w-[640px] divide-y divide-slate-200 text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Paciente</th>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Correo</th>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Estado</th>
+                  <th scope="col" class="px-5 py-3.5 text-right font-semibold">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (paciente of pacientes; track paciente.id) {
+                  <tr class="transition hover:bg-slate-50">
+                    <td class="px-5 py-4 font-medium text-slate-900">{{ paciente.nombreCompleto }}</td>
+                    <td class="px-5 py-4 text-slate-600">{{ paciente.correo }}</td>
+                    <td class="px-5 py-4">
+                      <span
+                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        [class.bg-emerald-50]="paciente.activo"
+                        [class.text-emerald-700]="paciente.activo"
+                        [class.bg-slate-100]="!paciente.activo"
+                        [class.text-slate-600]="!paciente.activo"
+                      >
+                        {{ textoEstado(paciente.activo) }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        (click)="abrirEdicionPaciente(paciente)"
+                        [attr.aria-label]="'Editar ' + paciente.nombreCompleto"
+                        class="rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+                      >
+                        Editar
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  @if (!cargandoPacientes) {
+                    <tr>
+                      <td colspan="4" class="px-5 py-12 text-center text-sm text-slate-500">
+                        No se encontraron pacientes.
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (cargandoPacientes) {
+            <p class="py-4 text-center text-sm text-slate-500" role="status">Cargando pacientes...</p>
+          }
+        </div>
+      } @else {
+        <div class="p-4 sm:p-6">
+          <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Médicos</h2>
+              <p class="mt-1 text-sm text-slate-500">Busca, administra o registra profesionales de salud.</p>
+            </div>
+            <button
+              type="button"
+              (click)="mostrarFormularioMedico = !mostrarFormularioMedico; errorAccion = null"
+              class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
+            >
+              {{ mostrarFormularioMedico ? 'Cerrar formulario' : 'Registrar médico' }}
+            </button>
+          </div>
+
+          @if (mostrarFormularioMedico) {
+            <form
+              class="mb-6 rounded-2xl border border-blue-100 bg-blue-50/50 p-4 sm:p-6"
+              [formGroup]="formularioMedico"
+              (ngSubmit)="registrarMedico()"
+              novalidate
+            >
+              <h3 class="mb-4 text-base font-semibold text-slate-900">Nuevo médico</h3>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="medico-nombre" class="mb-1.5 block text-sm font-medium text-slate-700">Nombre completo</label>
+                  <input id="medico-nombre" type="text" formControlName="nombreCompleto" autocomplete="name" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                  @if (formularioMedico.controls.nombreCompleto.touched && formularioMedico.controls.nombreCompleto.invalid) {
+                    <p class="mt-1 text-xs text-rose-600">El nombre es obligatorio.</p>
+                  }
+                </div>
+                <div>
+                  <label for="medico-correo" class="mb-1.5 block text-sm font-medium text-slate-700">Correo electrónico</label>
+                  <input id="medico-correo" type="email" formControlName="correo" autocomplete="email" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                  @if (formularioMedico.controls.correo.touched && formularioMedico.controls.correo.invalid) {
+                    <p class="mt-1 text-xs text-rose-600">Ingresa un correo válido.</p>
+                  }
+                </div>
+                <div>
+                  <label for="medico-contrasena" class="mb-1.5 block text-sm font-medium text-slate-700">Contraseña temporal</label>
+                  <input id="medico-contrasena" type="password" formControlName="contrasenaTemporal" autocomplete="new-password" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                  @if (formularioMedico.controls.contrasenaTemporal.touched && formularioMedico.controls.contrasenaTemporal.invalid) {
+                    <p class="mt-1 text-xs text-rose-600">La contraseña temporal es obligatoria.</p>
+                  }
+                </div>
+                <div>
+                  <label for="medico-especialidad" class="mb-1.5 block text-sm font-medium text-slate-700">Especialidad</label>
+                  <select id="medico-especialidad" formControlName="especialidadId" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                    <option value="">Selecciona una especialidad</option>
+                    @for (especialidad of especialidades; track especialidad.id) {
+                      <option [value]="especialidad.id">{{ especialidad.nombre }}</option>
+                    }
+                  </select>
+                  @if (errorEspecialidades) {
+                    <p class="mt-1 text-xs text-rose-600">{{ errorEspecialidades }}</p>
+                  } @else if (formularioMedico.controls.especialidadId.touched && formularioMedico.controls.especialidadId.invalid) {
+                    <p class="mt-1 text-xs text-rose-600">Selecciona una especialidad.</p>
+                  }
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="medico-colegiatura" class="mb-1.5 block text-sm font-medium text-slate-700">Número de colegiatura</label>
+                  <input id="medico-colegiatura" type="text" formControlName="numeroColegiatura" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 sm:max-w-[calc(50%-0.5rem)]" />
+                  @if (formularioMedico.controls.numeroColegiatura.touched && formularioMedico.controls.numeroColegiatura.invalid) {
+                    <p class="mt-1 text-xs text-rose-600">La colegiatura es obligatoria.</p>
+                  }
+                </div>
+              </div>
+
+              @if (errorAccion) {
+                <div role="alert" class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  {{ errorAccion }}
+                </div>
+              }
+
+              <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" (click)="mostrarFormularioMedico = false; errorAccion = null" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+                  Cancelar
+                </button>
+                <button type="submit" [disabled]="guardando" class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                  {{ guardando ? 'Guardando...' : 'Crear médico' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          <form class="mb-4 flex w-full gap-2 sm:ml-auto sm:max-w-md" (submit)="cargarMedicos(); $event.preventDefault()">
+            <label class="sr-only" for="buscar-medicos">Buscar médicos por nombre</label>
+            <input
+              id="buscar-medicos"
+              type="search"
+              [formControl]="busquedaMedicos"
+              placeholder="Buscar por nombre..."
+              class="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            />
+            <button
+              type="submit"
+              [disabled]="cargandoMedicos"
+              class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60"
+            >
+              Buscar
+            </button>
+          </form>
+
+          @if (errorMedicos) {
+            <div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {{ errorMedicos }}
+            </div>
+          }
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full min-w-[760px] divide-y divide-slate-200 text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Médico</th>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Especialidad</th>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Colegiatura</th>
+                  <th scope="col" class="px-5 py-3.5 font-semibold">Estado</th>
+                  <th scope="col" class="px-5 py-3.5 text-right font-semibold">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (medico of medicos; track medico.medicoId) {
+                  <tr class="transition hover:bg-slate-50">
+                    <td class="px-5 py-4">
+                      <p class="font-medium text-slate-900">{{ medico.nombreCompleto }}</p>
+                      <p class="mt-1 text-xs text-slate-500">{{ medico.correo }}</p>
+                    </td>
+                    <td class="px-5 py-4 text-slate-600">{{ medico.especialidadNombre }}</td>
+                    <td class="px-5 py-4 text-slate-600">{{ medico.numeroColegiatura }}</td>
+                    <td class="px-5 py-4">
+                      <span
+                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        [class.bg-emerald-50]="medico.activo"
+                        [class.text-emerald-700]="medico.activo"
+                        [class.bg-slate-100]="!medico.activo"
+                        [class.text-slate-600]="!medico.activo"
+                      >
+                        {{ textoEstado(medico.activo) }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        (click)="abrirEdicionMedico(medico)"
+                        [attr.aria-label]="'Editar ' + medico.nombreCompleto"
+                        class="rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+                      >
+                        Editar
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  @if (!cargandoMedicos) {
+                    <tr>
+                      <td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">
+                        No se encontraron médicos.
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (cargandoMedicos) {
+            <p class="py-4 text-center text-sm text-slate-500" role="status">Cargando médicos...</p>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (edicionSeleccionada) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4" role="presentation">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-edicion"
+        class="my-auto w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl sm:p-8"
+      >
+        <div class="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Administración</p>
+            <h2 id="titulo-edicion" class="mt-2 text-xl font-semibold text-slate-900">
+              Editar {{ edicionSeleccionada.tipo === 'paciente' ? 'paciente' : 'médico' }}
+            </h2>
+          </div>
+          <button type="button" (click)="cerrarEdicion()" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Cerrar">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+
+        <form class="space-y-4" [formGroup]="formularioEdicion" (ngSubmit)="guardarEdicion()" novalidate>
+          <div>
+            <label for="edicion-nombre" class="mb-1.5 block text-sm font-medium text-slate-700">Nombre completo</label>
+            <input id="edicion-nombre" type="text" formControlName="nombreCompleto" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+            @if (formularioEdicion.controls.nombreCompleto.touched && formularioEdicion.controls.nombreCompleto.invalid) {
+              <p class="mt-1 text-xs text-rose-600">El nombre es obligatorio.</p>
+            }
+          </div>
+          <div>
+            <label for="edicion-correo" class="mb-1.5 block text-sm font-medium text-slate-700">Correo electrónico</label>
+            <input id="edicion-correo" type="email" formControlName="correo" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+            @if (formularioEdicion.controls.correo.touched && formularioEdicion.controls.correo.invalid) {
+              <p class="mt-1 text-xs text-rose-600">Ingresa un correo válido.</p>
+            }
+          </div>
+          <label class="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700">
+            <input type="checkbox" formControlName="activo" class="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600" />
+            Cuenta activa
+          </label>
+
+          @if (errorAccion) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {{ errorAccion }}
+            </div>
+          }
+
+          <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <button type="button" (click)="cerrarEdicion()" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+              Cancelar
+            </button>
+            <button type="submit" [disabled]="guardando" class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+              {{ guardando ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+</main>
