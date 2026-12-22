@@ -12,6 +12,13 @@ export const routes: Routes = [
       import('./features/auth/registro.component').then((componente) => componente.RegistroComponent)
   },
   {
+    path: 'recuperar-contrasena',
+    loadComponent: () =>
+      import('./features/auth/recuperar-contrasena.component').then(
+        (componente) => componente.RecuperarContrasenaComponent
+      )
+  },
+  {
     path: '',
     pathMatch: 'full',
     redirectTo: 'login'

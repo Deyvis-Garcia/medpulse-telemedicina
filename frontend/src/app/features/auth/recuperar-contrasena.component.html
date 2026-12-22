@@ -1,0 +1,173 @@
+<main class="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10 sm:px-6">
+  <section class="w-full max-w-xl rounded-3xl bg-white p-6 shadow-xl shadow-slate-300/50 sm:p-10">
+    <a routerLink="/login" class="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900">
+      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-700 text-white">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 12h4l2.2-6 4.1 12 2.2-6H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      MedPulse
+    </a>
+
+    <div class="mt-9">
+      <div class="mb-6 flex items-center gap-3" aria-label="Progreso de recuperación">
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold"
+          [class.bg-blue-700]="paso === 1"
+          [class.text-white]="paso === 1"
+          [class.bg-emerald-100]="paso === 2"
+          [class.text-emerald-700]="paso === 2"
+        >
+          @if (paso === 1) { 1 } @else { ✓ }
+        </span>
+        <span class="h-px flex-1 bg-slate-200"></span>
+        <span
+          class="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold"
+          [class.bg-blue-700]="paso === 2"
+          [class.text-white]="paso === 2"
+          [class.bg-slate-100]="paso === 1"
+          [class.text-slate-500]="paso === 1"
+        >
+          2
+        </span>
+      </div>
+
+      @if (paso === 1) {
+        <div class="mb-7">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">Paso 1 de 2</p>
+          <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-900">Recupera tu contraseña</h1>
+          <p class="mt-2 text-sm leading-6 text-slate-500">
+            Escribe el correo asociado a tu cuenta y te enviaremos instrucciones para continuar.
+          </p>
+        </div>
+
+        <form class="space-y-5" [formGroup]="formularioCorreo" (ngSubmit)="solicitarRestablecimiento()" novalidate>
+          <div>
+            <label for="correo" class="mb-2 block text-sm font-medium text-slate-700">Correo electrónico</label>
+            <input
+              id="correo"
+              name="correo"
+              type="email"
+              formControlName="correo"
+              autocomplete="email"
+              placeholder="nombre@correo.com"
+              [attr.aria-invalid]="formularioCorreo.controls.correo.touched && formularioCorreo.controls.correo.invalid"
+              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            />
+            @if (formularioCorreo.controls.correo.touched && formularioCorreo.controls.correo.hasError('required')) {
+              <p class="mt-2 text-sm text-rose-600">El correo es obligatorio.</p>
+            } @else if (formularioCorreo.controls.correo.touched && formularioCorreo.controls.correo.hasError('email')) {
+              <p class="mt-2 text-sm text-rose-600">Ingresa un correo válido.</p>
+            }
+          </div>
+
+          @if (mensajeError) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {{ mensajeError }}
+            </div>
+          }
+
+          <button
+            type="submit"
+            [disabled]="enviando"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-700/20 transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            @if (enviando) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+              Enviando...
+            } @else {
+              Enviar instrucciones
+            }
+          </button>
+        </form>
+      } @else {
+        <div class="mb-7">
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">Paso 2 de 2</p>
+          <h1 class="mt-3 text-3xl font-semibold tracking-tight text-slate-900">Crea una nueva contraseña</h1>
+          <p class="mt-2 text-sm leading-6 text-slate-500">
+            Ingresa el token de recuperación y elige una contraseña nueva.
+          </p>
+        </div>
+
+        @if (mensajeBackend) {
+          <div role="status" class="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-800">
+            {{ mensajeBackend }}
+          </div>
+        }
+
+        <form
+          class="space-y-5"
+          [formGroup]="formularioRestablecimiento"
+          (ngSubmit)="restablecerContrasena()"
+          novalidate
+        >
+          <div>
+            <label for="token" class="mb-2 block text-sm font-medium text-slate-700">Token de recuperación</label>
+            <input
+              id="token"
+              name="token"
+              type="text"
+              formControlName="token"
+              autocomplete="one-time-code"
+              placeholder="Pega aquí el token recibido"
+              [attr.aria-invalid]="formularioRestablecimiento.controls.token.touched && formularioRestablecimiento.controls.token.invalid"
+              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            />
+            @if (formularioRestablecimiento.controls.token.touched && formularioRestablecimiento.controls.token.hasError('required')) {
+              <p class="mt-2 text-sm text-rose-600">El token es obligatorio.</p>
+            }
+          </div>
+
+          <div>
+            <label for="nuevaContrasena" class="mb-2 block text-sm font-medium text-slate-700">Nueva contraseña</label>
+            <input
+              id="nuevaContrasena"
+              name="nuevaContrasena"
+              type="password"
+              formControlName="nuevaContrasena"
+              autocomplete="new-password"
+              placeholder="Ingresa tu nueva contraseña"
+              [attr.aria-invalid]="formularioRestablecimiento.controls.nuevaContrasena.touched && formularioRestablecimiento.controls.nuevaContrasena.invalid"
+              class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            />
+            @if (formularioRestablecimiento.controls.nuevaContrasena.touched && formularioRestablecimiento.controls.nuevaContrasena.hasError('required')) {
+              <p class="mt-2 text-sm text-rose-600">La nueva contraseña es obligatoria.</p>
+            }
+          </div>
+
+          @if (mensajeError) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {{ mensajeError }}
+            </div>
+          }
+
+          <button
+            type="submit"
+            [disabled]="enviando"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-700/20 transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            @if (enviando) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+              Actualizando...
+            } @else {
+              Restablecer contraseña
+            }
+          </button>
+
+          <button
+            type="button"
+            (click)="volverAlCorreo()"
+            class="w-full rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            Volver al paso anterior
+          </button>
+        </form>
+      }
+
+      <p class="mt-8 text-center text-sm text-slate-600">
+        ¿Recordaste tu contraseña?
+        <a routerLink="/login" class="font-semibold text-blue-700 hover:text-blue-800">Volver a iniciar sesión</a>
+      </p>
+    </div>
+  </section>
+</main>
