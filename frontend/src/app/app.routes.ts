@@ -34,6 +34,25 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'paciente',
+    canActivate: [rolGuard],
+    data: { roles: ['PACIENTE'] },
+    children: [
+      {
+        path: 'medicos',
+        loadComponent: () =>
+          import('./features/paciente/reservar-cita.component').then(
+            (componente) => componente.ReservarCitaComponent
+          )
+      },
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'medicos'
+      }
+    ]
+  },
+  {
     path: '',
     pathMatch: 'full',
     redirectTo: 'login'

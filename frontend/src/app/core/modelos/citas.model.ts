@@ -1,0 +1,56 @@
+export interface EspecialidadCita {
+  id: number;
+  nombre: string;
+  tarifaBase: number;
+}
+
+export interface MedicoCita {
+  id: string;
+  nombreCompleto: string;
+  especialidad: string;
+  tarifaBase: number;
+  colegiatura: string;
+}
+
+export interface BloqueHorario {
+  horaInicio: string;
+  horaFin: string;
+  disponible: boolean;
+}
+
+export type TipoCobertura = 'PARTICULAR' | 'SEGURO_PRIVADO' | 'EMERGENCIA';
+
+export interface SolicitudReservaCita {
+  medicoId: string;
+  fechaCita: string;
+  horaInicio: string;
+  duracionMinutos: number;
+  esTelemedicina: boolean;
+  tipoCobertura: TipoCobertura;
+}
+
+export interface RespuestaCita {
+  id: string;
+  pacienteId: string;
+  medicoId: string;
+  fechaCita: string;
+  horaInicio: string;
+  horaFin: string;
+  esTelemedicina: boolean;
+  tipoCobertura: TipoCobertura;
+  precioFinal: number;
+  estado: string;
+  enlaceReunion: string | null;
+}
+
+export interface CitaPaciente extends RespuestaCita {
+  medico?: {
+    usuario?: {
+      nombreCompleto?: string;
+    };
+  };
+}
+
+export interface RespuestaMensaje {
+  mensaje: string;
+}

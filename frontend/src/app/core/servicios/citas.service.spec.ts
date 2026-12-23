@@ -1,0 +1,89 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ServicioCitas } from './citas.service';
+
+describe('ServicioCitas', () => {
+  const urlMedicos = 'http://localhost:8080/api/v1/medicos';
+  const urlCitas = 'http://localhost:8080/api/v1/citas';
+  const urlConsultas = 'http://localhost:8080/api/v1/consultar';
+  let servicio: ServicioCitas;
+  let controladorHttp: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    });
+    servicio = TestBed.inject(ServicioCitas);
+    controladorHttp = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controladorHttp.verify());
+
+  it('filtra médicos y solicita bloques de disponibilidad para la fecha elegida', () => {
+    servicio.listarEspecialidades().subscribe();
+    controladorHttp.expectOne(`${urlMedicos}/especialidades`).flush([]);
+
+    servicio.listarMedicos(3).subscribe();
+    const solicitudMedicos = controladorHttp.expectOne(
+      (peticion) =>
+        peticion.url === urlMedicos && peticion.params.get('especialidadId') === '3'
+    );
+    expect(solicitudMedicos.request.method).toBe('GET');
+    solicitudMedicos.flush([]);
+
+    servicio.obtenerDisponibilidad('medico-1', '2026-12-24').subscribe();
+    const solicitudDisponibilidad = controladorHttp.expectOne(
+      (peticion) =>
+        peticion.url === `${urlMedicos}/medico-1/disponibilidad` &&
+        peticion.params.get('fecha') === '2026-12-24'
+    );
+    solicitudDisponibilidad.flush([]);
+  });
+
+  it('envía la reserva y devuelve el precio calculado por el backend', () => {
+    const solicitud = {
+      medicoId: 'medico-1',
+      fechaCita: '2026-12-24',
+      horaInicio: '09:30',
+      duracionMinutos: 30,
+      esTelemedicina: true,
+      tipoCobertura: 'SEGURO_PRIVADO' as const
+    };
+    const respuesta = {
+      id: 'cita-1',
+      pacienteId: 'paciente-1',
+      ...solicitud,
+      horaFin: '10:00',
+      precioFinal: 30,
+      estado: 'CONFIRMADA',
+      enlaceReunion: 'https://ejemplo.test/reunion'
+    };
+
+    servicio.reservarCita(solicitud).subscribe((resultado) => {
+      expect(resultado.precioFinal).toBe(30);
+    });
+
+    const peticion = controladorHttp.expectOne(urlCitas);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual(solicitud);
+    peticion.flush(respuesta);
+  });
+
+  it('consulta y cancela citas en la ruta de consultas publicada por el backend', () => {
+    servicio.listarMisCitas().subscribe();
+    const solicitudListado = controladorHttp.expectOne(`${urlConsultas}/mis-citas`);
+    expect(solicitudListado.request.method).toBe('GET');
+    solicitudListado.flush([]);
+
+    servicio.cancelarCita('cita-1').subscribe();
+    const solicitudCancelacion = controladorHttp.expectOne(
+      `${urlConsultas}/cita-1/cancelar`
+    );
+    expect(solicitudCancelacion.request.method).toBe('PATCH');
+    solicitudCancelacion.flush({ mensaje: 'Cita cancelada correctamente.' });
+  });
+});
