@@ -18,7 +18,7 @@ export class ServicioCitas {
   private readonly http = inject(HttpClient);
   private readonly urlBaseMedicos = 'http://localhost:8080/api/v1/medicos';
   private readonly urlBaseCitas = 'http://localhost:8080/api/v1/citas';
-  private readonly urlBaseConsultas = 'http://localhost:8080/api/v1/consultar';
+  private readonly urlBaseConsultas = 'http://localhost:8080/api/v1/consultas';
 
   listarEspecialidades(): Observable<EspecialidadCita[]> {
     return this.http.get<EspecialidadCita[]>(`${this.urlBaseMedicos}/especialidades`);

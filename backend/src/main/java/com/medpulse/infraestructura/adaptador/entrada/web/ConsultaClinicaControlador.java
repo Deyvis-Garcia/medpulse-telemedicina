@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/consultar")
+@RequestMapping({"/api/v1/consultar", "/api/v1/consultas"})
 public class ConsultaClinicaControlador {
 
     private final SpringDataCitaRepositorio citaJpaRepo;

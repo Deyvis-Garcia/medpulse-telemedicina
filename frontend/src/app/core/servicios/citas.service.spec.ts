@@ -9,7 +9,7 @@ import { ServicioCitas } from './citas.service';
 describe('ServicioCitas', () => {
   const urlMedicos = 'http://localhost:8080/api/v1/medicos';
   const urlCitas = 'http://localhost:8080/api/v1/citas';
-  const urlConsultas = 'http://localhost:8080/api/v1/consultar';
+  const urlConsultas = 'http://localhost:8080/api/v1/consultas';
   let servicio: ServicioCitas;
   let controladorHttp: HttpTestingController;
 

@@ -46,6 +46,13 @@ export const routes: Routes = [
           )
       },
       {
+        path: 'mis-citas',
+        loadComponent: () =>
+          import('./features/paciente/mis-citas.component').then(
+            (componente) => componente.MisCitasComponent
+          )
+      },
+      {
         path: '',
         pathMatch: 'full',
         redirectTo: 'medicos'
