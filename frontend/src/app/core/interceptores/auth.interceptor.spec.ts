@@ -6,14 +6,15 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authInterceptor } from './auth.interceptor';
+import { ServicioAutenticacion } from '../servicios/auth.service';
 
 describe('authInterceptor', () => {
   const urlApi = 'http://localhost:8080/api/v1';
   let controladorHttp: HttpTestingController;
   let router: Router;
+  let servicioAutenticacion: ServicioAutenticacion;
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -24,66 +25,75 @@ describe('authInterceptor', () => {
 
     controladorHttp = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    servicioAutenticacion = TestBed.inject(ServicioAutenticacion);
     spyOn(router, 'navigateByUrl').and.returnValue(Promise.resolve(true));
   });
 
   afterEach(() => {
     controladorHttp.verify();
-    localStorage.clear();
   });
 
-  it('adjunta el token a la API, pero lo omite en login', () => {
-    localStorage.setItem('tokenAcceso', 'token-actual');
+  it('envía cookies en las peticiones API y no agrega Authorization', () => {
     let falloLogin: unknown;
 
     TestBed.inject(HttpClient).get(`${urlApi}/medicos`).subscribe();
     const solicitudApi = controladorHttp.expectOne(`${urlApi}/medicos`);
-    expect(solicitudApi.request.headers.get('Authorization')).toBe('Bearer token-actual');
+    expect(solicitudApi.request.withCredentials).toBeTrue();
+    expect(solicitudApi.request.headers.has('Authorization')).toBeFalse();
     solicitudApi.flush({});
 
     TestBed.inject(HttpClient).post(`${urlApi}/autenticacion/login`, {})
       .subscribe({ error: (error: unknown) => (falloLogin = error) });
     const solicitudLogin = controladorHttp.expectOne(`${urlApi}/autenticacion/login`);
+    expect(solicitudLogin.request.withCredentials).toBeTrue();
     expect(solicitudLogin.request.headers.has('Authorization')).toBeFalse();
     solicitudLogin.flush({}, { status: 401, statusText: 'Unauthorized' });
 
     expect(falloLogin).toBeTruthy();
   });
 
-  it('refresca los tokens y reintenta la petición original con el token nuevo', () => {
-    localStorage.setItem('tokenAcceso', 'token-vencido');
-    localStorage.setItem('tokenRefresco', 'refresco-actual');
+  it('refresca mediante cookies y reintenta la petición original', () => {
     const http = TestBed.inject(HttpClient);
     let respuesta: unknown;
 
     http.get(`${urlApi}/medicos`).subscribe((valor) => (respuesta = valor));
-    controladorHttp.expectOne(`${urlApi}/medicos`).flush({}, {
+    const solicitudOriginal = controladorHttp.expectOne(`${urlApi}/medicos`);
+    expect(solicitudOriginal.request.withCredentials).toBeTrue();
+    solicitudOriginal.flush({}, {
       status: 401,
       statusText: 'Unauthorized'
     });
 
     const solicitudRefresco = controladorHttp.expectOne(`${urlApi}/autenticacion/refrescar`);
-    expect(solicitudRefresco.request.body).toEqual({ tokenRefresco: 'refresco-actual' });
+    expect(solicitudRefresco.request.body).toBeNull();
+    expect(solicitudRefresco.request.withCredentials).toBeTrue();
     solicitudRefresco.flush({
-      tokenAcceso: 'token-nuevo',
-      tokenRefresco: 'refresco-nuevo',
-      tipoToken: 'Bearer',
-      expiraEnSegundos: 900
+      usuarioId: 'usuario-1',
+      correo: 'persona@medpulse.com',
+      rol: 'PACIENTE'
     });
 
     const solicitudReintentada = controladorHttp.expectOne(`${urlApi}/medicos`);
-    expect(solicitudReintentada.request.headers.get('Authorization')).toBe('Bearer token-nuevo');
+    expect(solicitudReintentada.request.withCredentials).toBeTrue();
+    expect(solicitudReintentada.request.headers.has('Authorization')).toBeFalse();
     solicitudReintentada.flush({ correcto: true });
 
     expect(respuesta).toEqual({ correcto: true });
-    expect(localStorage.getItem('tokenAcceso')).toBe('token-nuevo');
-    expect(localStorage.getItem('tokenRefresco')).toBe('refresco-nuevo');
+    expect(servicioAutenticacion.obtenerPerfilActual()).toEqual({
+      id: 'usuario-1',
+      correo: 'persona@medpulse.com',
+      rol: 'PACIENTE'
+    });
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('limpia los tokens y navega a login cuando falla el refresco', () => {
-    localStorage.setItem('tokenAcceso', 'token-vencido');
-    localStorage.setItem('tokenRefresco', 'refresco-vencido');
+  it('limpia el perfil y navega a login cuando falla el refresco', () => {
+    servicioAutenticacion.login('persona@medpulse.com', 'clave').subscribe();
+    controladorHttp.expectOne(`${urlApi}/autenticacion/login`).flush({
+      usuarioId: 'usuario-1',
+      correo: 'persona@medpulse.com',
+      rol: 'PACIENTE'
+    });
     const http = TestBed.inject(HttpClient);
     let falloPeticion: unknown;
 
@@ -98,8 +108,7 @@ describe('authInterceptor', () => {
     );
 
     expect(falloPeticion).toBeTruthy();
-    expect(localStorage.getItem('tokenAcceso')).toBeNull();
-    expect(localStorage.getItem('tokenRefresco')).toBeNull();
+    expect(servicioAutenticacion.obtenerPerfilActual()).toBeNull();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
   });
 });

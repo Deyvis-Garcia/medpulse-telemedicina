@@ -1,8 +1,7 @@
-export interface RespuestaTokens {
-  tokenAcceso: string;
-  tokenRefresco: string;
-  tipoToken: string;
-  expiraEnSegundos: number;
+export interface RespuestaAutenticacion {
+  usuarioId: string;
+  correo: string;
+  rol: RolUsuario;
 }
 
 export type RolUsuario = 'ADMINISTRADOR' | 'MEDICO' | 'PACIENTE';

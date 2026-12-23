@@ -18,10 +18,9 @@ describe('IniciarSesionComponent', () => {
     servicioAutenticacion = {
       login: jasmine.createSpy('login').and.returnValue(
         of({
-          tokenAcceso: 'acceso',
-          tokenRefresco: 'refresco',
-          tipoToken: 'Bearer',
-          expiraEnSegundos: 900
+          usuarioId: 'usuario-1',
+          correo: 'persona@medpulse.com',
+          rol: 'PACIENTE'
         })
       ),
       obtenerRolActual: jasmine.createSpy('obtenerRolActual').and.callFake(() => rolActual)

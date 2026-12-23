@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import jakarta.servlet.http.Cookie;
 
 @Component
 public class FiltroAutenticacionJwt extends OncePerRequestFilter {
@@ -29,10 +30,15 @@ public class FiltroAutenticacionJwt extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String encabezado = request.getHeader("Authorization");
+        String token = obtenerCookie(request, "tokenAcceso");
+        if (token == null) {
+            String encabezado = request.getHeader("Authorization");
+            if (encabezado != null && encabezado.startsWith("Bearer ")) {
+                token = encabezado.substring(7);
+            }
+        }
 
-        if (encabezado != null && encabezado.startsWith("Bearer ")) {
-            String token = encabezado.substring(7);
+        if (token != null) {
             try {
                 Claims claims = proveedorJwt.obtenerClaims(token);
                 String jti = claims.getId();
@@ -51,5 +57,18 @@ public class FiltroAutenticacionJwt extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private String obtenerCookie(HttpServletRequest request, String nombre) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (nombre.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 }

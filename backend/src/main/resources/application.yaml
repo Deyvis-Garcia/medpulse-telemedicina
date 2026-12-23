@@ -20,6 +20,8 @@ spring:
       password: ${REDIS_PASSWORD:redis_secret_2026}
 
 seguridad:
+  cookies:
+    secure: ${COOKIE_SECURE:false}
   jwt:
     clave-secreta: ${JWT_SECRET:ClaveSuperSecretaParaMedPulse2026ConMinimo256BitsDeLongitudSegura!}
     expiracion-acceso-ms: 900000      # 15 minutos

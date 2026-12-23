@@ -1,7 +1,7 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { Observable, tap, throwError } from 'rxjs';
-import { RespuestaTokens, RolUsuario, UsuarioSesion } from '../modelos/auth.model';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
+import { RespuestaAutenticacion, RolUsuario, UsuarioSesion } from '../modelos/auth.model';
 
 interface RespuestaMensaje {
   mensaje: string;
@@ -12,52 +12,40 @@ interface RespuestaMensaje {
 })
 export class ServicioAutenticacion {
   private readonly urlBase = 'http://localhost:8080/api/v1/autenticacion';
-  private readonly claveTokenAcceso = 'tokenAcceso';
-  private readonly claveTokenRefresco = 'tokenRefresco';
+  private readonly perfil = signal<UsuarioSesion | null>(null);
 
   constructor(private readonly http: HttpClient) {}
 
-  login(correo: string, contrasena: string): Observable<RespuestaTokens> {
+  login(correo: string, contrasena: string): Observable<RespuestaAutenticacion> {
     return this.http
-      .post<RespuestaTokens>(`${this.urlBase}/login`, { correo, contrasena })
-      .pipe(tap((tokens) => this.guardarTokens(tokens)));
+      .post<RespuestaAutenticacion>(`${this.urlBase}/login`, { correo, contrasena })
+      .pipe(tap((respuesta) => this.guardarPerfil(respuesta)));
   }
 
   registrar(
     nombreCompleto: string,
     correo: string,
     contrasena: string
-  ): Observable<RespuestaTokens> {
+  ): Observable<RespuestaAutenticacion> {
     return this.http
-      .post<RespuestaTokens>(`${this.urlBase}/registrar`, {
+      .post<RespuestaAutenticacion>(`${this.urlBase}/registrar`, {
         nombreCompleto,
         correo,
         contrasena
       })
-      .pipe(tap((tokens) => this.guardarTokens(tokens)));
+      .pipe(tap((respuesta) => this.guardarPerfil(respuesta)));
   }
 
-  refrescarToken(): Observable<RespuestaTokens> {
-    const tokenRefresco = localStorage.getItem(this.claveTokenRefresco);
-    if (!tokenRefresco) {
-      return throwError(() => new Error('No hay un token de refresco disponible.'));
-    }
-
+  refrescarToken(): Observable<RespuestaAutenticacion> {
     return this.http
-      .post<RespuestaTokens>(`${this.urlBase}/refrescar`, { tokenRefresco })
-      .pipe(tap((tokens) => this.guardarTokens(tokens)));
+      .post<RespuestaAutenticacion>(`${this.urlBase}/refrescar`, null)
+      .pipe(tap((respuesta) => this.guardarPerfil(respuesta)));
   }
 
   revocarTokens(): Observable<RespuestaMensaje> {
-    const tokenRefresco = localStorage.getItem(this.claveTokenRefresco);
-
     return this.http
-      .post<RespuestaMensaje>(
-        `${this.urlBase}/revocar`,
-        tokenRefresco ? { tokenRefresco } : null,
-        { headers: this.obtenerEncabezadosAutenticacion() }
-      )
-      .pipe(tap(() => this.limpiarTokens()));
+      .post<RespuestaMensaje>(`${this.urlBase}/revocar`, null)
+      .pipe(tap(() => this.limpiarPerfil()));
   }
 
   olvideContrasena(correo: string): Observable<RespuestaMensaje> {
@@ -79,67 +67,27 @@ export class ServicioAutenticacion {
   ): Observable<RespuestaMensaje> {
     return this.http.patch<RespuestaMensaje>(
       `${this.urlBase}/cambiar-contrasena`,
-      { contrasenaActual, nuevaContrasena },
-      { headers: this.obtenerEncabezadosAutenticacion() }
+      { contrasenaActual, nuevaContrasena }
     );
   }
 
-  decodificarPayload(token: string): UsuarioSesion | null {
-    try {
-      const segmentoPayload = token.split('.')[1];
-      if (!segmentoPayload) {
-        return null;
-      }
-
-      const base64 = segmentoPayload.replace(/-/g, '+').replace(/_/g, '/');
-      const binario = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
-      const bytes = Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0));
-      const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
-
-      if (typeof payload !== 'object' || payload === null) {
-        return null;
-      }
-
-      const datos = payload as Record<string, unknown>;
-      const id = datos['usuarioId'];
-      const correo = datos['sub'];
-      const rol = datos['rol'];
-
-      if (typeof id !== 'string' || typeof correo !== 'string' || !this.esRolUsuario(rol)) {
-        return null;
-      }
-
-      return { id, correo, rol };
-    } catch {
-      return null;
-    }
+  obtenerPerfilActual(): UsuarioSesion | null {
+    return this.perfil();
   }
 
   obtenerRolActual(): RolUsuario | null {
-    const tokenAcceso = this.obtenerTokenAcceso();
-    return tokenAcceso ? this.decodificarPayload(tokenAcceso)?.rol ?? null : null;
+    return this.perfil()?.rol ?? null;
   }
 
-  obtenerTokenAcceso(): string | null {
-    return localStorage.getItem(this.claveTokenAcceso);
+  limpiarPerfil(): void {
+    this.perfil.set(null);
   }
 
-  limpiarTokens(): void {
-    localStorage.removeItem(this.claveTokenAcceso);
-    localStorage.removeItem(this.claveTokenRefresco);
-  }
-
-  private guardarTokens(tokens: RespuestaTokens): void {
-    localStorage.setItem(this.claveTokenAcceso, tokens.tokenAcceso);
-    localStorage.setItem(this.claveTokenRefresco, tokens.tokenRefresco);
-  }
-
-  private obtenerEncabezadosAutenticacion(): HttpHeaders | undefined {
-    const tokenAcceso = this.obtenerTokenAcceso();
-    return tokenAcceso ? new HttpHeaders({ Authorization: `Bearer ${tokenAcceso}` }) : undefined;
-  }
-
-  private esRolUsuario(rol: unknown): rol is RolUsuario {
-    return rol === 'ADMINISTRADOR' || rol === 'MEDICO' || rol === 'PACIENTE';
+  private guardarPerfil(respuesta: RespuestaAutenticacion): void {
+    this.perfil.set({
+      id: respuesta.usuarioId,
+      correo: respuesta.correo,
+      rol: respuesta.rol
+    });
   }
 }

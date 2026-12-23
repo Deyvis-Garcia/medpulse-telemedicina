@@ -1,6 +1,6 @@
 package com.medpulse.infraestructura.adaptador.entrada.web;
 
-import com.medpulse.aplicacion.dto.RespuestaTokens;
+import com.medpulse.aplicacion.dto.RespuestaAutenticacion;
 import com.medpulse.dominio.excepcion.ReglaNegocioExcepcion;
 import com.medpulse.dominio.modelo.RolUsuario;
 import com.medpulse.dominio.puerto.salida.TokenRevocadoPuerto;
@@ -8,12 +8,18 @@ import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.Usuari
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataUsuarioRepositorio;
 import com.medpulse.infraestructura.configuracion.ProveedorJwt;
 import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,24 +32,37 @@ public class AutenticacionControlador {
     private final ProveedorJwt proveedorJwt;
     private final TokenRevocadoPuerto tokenRevocadoPuerto;
     private final StringRedisTemplate redisTemplate;
+    private final boolean cookiesSeguras;
+    private final long expiracionAccesoMs;
+    private final long expiracionRefrescoMs;
 
-    public AutenticacionControlador(SpringDataUsuarioRepositorio usuarioRepo, PasswordEncoder passwordEncoder, ProveedorJwt proveedorJwt, TokenRevocadoPuerto tokenRevocadoPuerto, StringRedisTemplate redisTemplate) {
+    public AutenticacionControlador(
+            SpringDataUsuarioRepositorio usuarioRepo,
+            PasswordEncoder passwordEncoder,
+            ProveedorJwt proveedorJwt,
+            TokenRevocadoPuerto tokenRevocadoPuerto,
+            StringRedisTemplate redisTemplate,
+            @Value("${seguridad.cookies.secure:false}") boolean cookiesSeguras,
+            @Value("${seguridad.jwt.expiracion-acceso-ms}") long expiracionAccesoMs,
+            @Value("${seguridad.jwt.expiracion-refresco-ms}") long expiracionRefrescoMs) {
         this.usuarioRepo = usuarioRepo;
         this.passwordEncoder = passwordEncoder;
         this.proveedorJwt = proveedorJwt;
         this.tokenRevocadoPuerto = tokenRevocadoPuerto;
         this.redisTemplate = redisTemplate;
+        this.cookiesSeguras = cookiesSeguras;
+        this.expiracionAccesoMs = expiracionAccesoMs;
+        this.expiracionRefrescoMs = expiracionRefrescoMs;
     }
 
     public record SolicitudRegistro(String correo, String contrasena, String nombreCompleto) {}
     public record SolicitudLogin(String correo, String contrasena) {}
-    public record SolicitudRefresco(String tokenRefresco) {}
     public record SolicitudOlvideContrasena(String correo) {}
     public record SolicitudRestablecerContrasena(String token, String nuevaContrasena) {}
     public record SolicitudCambioContrasena(String contrasenaActual, String nuevaContrasena) {}
 
     @PostMapping("/registrar")
-    public ResponseEntity<RespuestaTokens> registrar(@RequestBody SolicitudRegistro solicitud) {
+    public ResponseEntity<RespuestaAutenticacion> registrar(@RequestBody SolicitudRegistro solicitud) {
         if (usuarioRepo.existsByCorreo(solicitud.correo())) {
             throw new ReglaNegocioExcepcion("El correo ya está registrado.");
         }
@@ -55,23 +74,27 @@ public class AutenticacionControlador {
         usuario.setRol(RolUsuario.PACIENTE);
         usuarioRepo.save(usuario);
 
-        return ResponseEntity.ok(emitirParTokens(usuario));
+        return respuestaAutenticada(usuario);
     }
 
     @PostMapping("/login")
-    public ResponseEntity<RespuestaTokens> login(@RequestBody SolicitudLogin solicitud) {
+    public ResponseEntity<RespuestaAutenticacion> login(@RequestBody SolicitudLogin solicitud) {
         UsuarioEntidadJpa usuario = usuarioRepo.findByCorreo(solicitud.correo())
                 .orElseThrow(() -> new ReglaNegocioExcepcion("Credenciales inválidas."));
 
         if (!passwordEncoder.matches(solicitud.contrasena(), usuario.getContrasenaHash())) {
             throw new ReglaNegocioExcepcion("Credenciales inválidas.");
         }
-        return ResponseEntity.ok(emitirParTokens(usuario));
+        return respuestaAutenticada(usuario);
     }
 
     @PostMapping("/refrescar")
-    public ResponseEntity<RespuestaTokens> refrescar(@RequestBody SolicitudRefresco solicitud) {
-        Claims claims = proveedorJwt.obtenerClaims(solicitud.tokenRefresco());
+    public ResponseEntity<RespuestaAutenticacion> refrescar(HttpServletRequest request) {
+        String tokenRefresco = obtenerCookie(request, "tokenRefresco");
+        if (tokenRefresco == null) {
+            throw new ReglaNegocioExcepcion("No hay un token de refresco disponible.");
+        }
+        Claims claims = proveedorJwt.obtenerClaims(tokenRefresco);
         String jti = claims.getId();
         String tipo = claims.get("tipo", String.class);
 
@@ -86,23 +109,18 @@ public class AutenticacionControlador {
         UsuarioEntidadJpa usuario = usuarioRepo.findById(usuarioId)
                 .orElseThrow(() -> new ReglaNegocioExcepcion("Usuario no encontrado."));
 
-        return ResponseEntity.ok(emitirParTokens(usuario));
+        return respuestaAutenticada(usuario);
     }
 
     @PostMapping("/revocar")
-    public ResponseEntity<Map<String, String>> revocar(
-            @RequestHeader(value = "Authorization", required = false) String encabezadoAcceso,
-            @RequestBody(required = false) SolicitudRefresco solicitudRefresco) {
+    public ResponseEntity<Map<String, String>> revocar(HttpServletRequest request) {
+        revocarToken(obtenerCookie(request, "tokenAcceso"));
+        revocarToken(obtenerCookie(request, "tokenRefresco"));
 
-        if (encabezadoAcceso != null && encabezadoAcceso.startsWith("Bearer ")) {
-            Claims claimsAcceso = proveedorJwt.obtenerClaims(encabezadoAcceso.substring(7));
-            tokenRevocadoPuerto.revocarToken(claimsAcceso.getId(), proveedorJwt.obtenerSegundosRestantes(claimsAcceso));
-        }
-        if (solicitudRefresco != null && solicitudRefresco.tokenRefresco() != null) {
-            Claims claimsRefresco = proveedorJwt.obtenerClaims(solicitudRefresco.tokenRefresco());
-            tokenRevocadoPuerto.revocarToken(claimsRefresco.getId(), proveedorJwt.obtenerSegundosRestantes(claimsRefresco));
-        }
-        return ResponseEntity.ok(Map.of("mensaje", "Tokens revocados exitosamente en Redis."));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, crearCookie("tokenAcceso", "", Duration.ZERO).toString())
+                .header(HttpHeaders.SET_COOKIE, crearCookie("tokenRefresco", "", Duration.ZERO).toString())
+                .body(Map.of("mensaje", "Tokens revocados exitosamente en Redis."));
     }
     @PostMapping("/olvide-contrasena")
     public ResponseEntity<Map<String, String>> olvideContrasena(@RequestBody SolicitudOlvideContrasena solicitud){
@@ -139,9 +157,42 @@ public class AutenticacionControlador {
         return ResponseEntity.ok(Map.of("mensaje","Contraseña actualizada exitosamente."));
     }
 
-    private RespuestaTokens emitirParTokens(UsuarioEntidadJpa usuario) {
+    private ResponseEntity<RespuestaAutenticacion> respuestaAutenticada(UsuarioEntidadJpa usuario) {
         String acceso = proveedorJwt.generarTokenAcceso(usuario.getId(), usuario.getCorreo(), usuario.getRol().name());
         String refresco = proveedorJwt.generarTokenRefresco(usuario.getId(), usuario.getCorreo(), usuario.getRol().name());
-        return new RespuestaTokens(acceso, refresco, "Bearer", 900);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, crearCookie("tokenAcceso", acceso, Duration.ofMillis(expiracionAccesoMs)).toString())
+                .header(HttpHeaders.SET_COOKIE, crearCookie("tokenRefresco", refresco, Duration.ofMillis(expiracionRefrescoMs)).toString())
+                .body(new RespuestaAutenticacion(usuario.getId().toString(), usuario.getCorreo(), usuario.getRol().name()));
+    }
+
+    private ResponseCookie crearCookie(String nombre, String valor, Duration duracion) {
+        return ResponseCookie.from(nombre, valor)
+                .httpOnly(true)
+                .secure(cookiesSeguras)
+                .path("/")
+                .sameSite("Lax")
+                .maxAge(duracion)
+                .build();
+    }
+
+    private String obtenerCookie(HttpServletRequest request, String nombre) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (nombre.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
+    }
+
+    private void revocarToken(String token) {
+        if (token != null && !token.isBlank()) {
+            Claims claims = proveedorJwt.obtenerClaims(token);
+            tokenRevocadoPuerto.revocarToken(claims.getId(), proveedorJwt.obtenerSegundosRestantes(claims));
+        }
     }
 }

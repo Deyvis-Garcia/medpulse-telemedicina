@@ -1,7 +1,8 @@
 import {HttpErrorResponse,HttpInterceptorFn} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import {Observable,catchError,finalize,map,shareReplay,switchMap,throwError} from 'rxjs';
+import {Observable,catchError,finalize,shareReplay,switchMap,throwError} from 'rxjs';
+import { RespuestaAutenticacion } from '../modelos/auth.model';
 import { ServicioAutenticacion } from '../servicios/auth.service';
 
 const RUTAS_SIN_AUTENTICACION = [
@@ -11,7 +12,7 @@ const RUTAS_SIN_AUTENTICACION = [
   '/autenticacion/restablecer-contrasena'
 ];
 
-let refrescoEnCurso$: Observable<string> | null = null;
+let refrescoEnCurso$: Observable<RespuestaAutenticacion> | null = null;
 
 export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
   const servicioAutenticacion = inject(ServicioAutenticacion);
@@ -22,11 +23,9 @@ export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
   const esRutaRefresco = ruta.endsWith('/autenticacion/refrescar');
   const requiereAutenticacion = esApi && !estaExenta;
   const puedeRefrescar = requiereAutenticacion && !esRutaRefresco;
-  const tokenAcceso = servicioAutenticacion.obtenerTokenAcceso();
-  const solicitudAutorizada =
-    requiereAutenticacion && tokenAcceso
-      ? solicitud.clone({ setHeaders: { Authorization: `Bearer ${tokenAcceso}` } })
-      : solicitud;
+  const solicitudAutorizada = esApi
+    ? solicitud.clone({ withCredentials: true })
+    : solicitud;
 
   return siguiente(solicitudAutorizada).pipe(
     catchError((error: unknown) => {
@@ -35,13 +34,7 @@ export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
       }
 
       return obtenerRefrescoCompartido(servicioAutenticacion, router).pipe(
-        switchMap((nuevoTokenAcceso) =>
-          siguiente(
-            solicitud.clone({
-              setHeaders: { Authorization: `Bearer ${nuevoTokenAcceso}` }
-            })
-          )
-        )
+        switchMap(() => siguiente(solicitudAutorizada))
       );
     })
   );
@@ -50,12 +43,11 @@ export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
 function obtenerRefrescoCompartido(
   servicioAutenticacion: ServicioAutenticacion,
   router: Router
-): Observable<string> {
+): Observable<RespuestaAutenticacion> {
   if (!refrescoEnCurso$) {
     refrescoEnCurso$ = servicioAutenticacion.refrescarToken().pipe(
-      map((tokens) => tokens.tokenAcceso),
       catchError((error: unknown) => {
-        servicioAutenticacion.limpiarTokens();
+        servicioAutenticacion.limpiarPerfil();
         void router.navigateByUrl('/login');
         return throwError(() => error);
       }),
