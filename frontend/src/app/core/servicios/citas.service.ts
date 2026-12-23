@@ -6,8 +6,10 @@ import {
   CitaPaciente,
   EspecialidadCita,
   MedicoCita,
+  RespuestaNotaMedica,
   RespuestaCita,
   RespuestaMensaje,
+  SolicitudNotaMedica,
   SolicitudReservaCita
 } from '../modelos/citas.model';
 
@@ -52,6 +54,16 @@ export class ServicioCitas {
     return this.http.patch<RespuestaMensaje>(
       `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/cancelar`,
       {}
+    );
+  }
+
+  completarConsulta(
+    citaId: string,
+    datos: SolicitudNotaMedica
+  ): Observable<RespuestaNotaMedica> {
+    return this.http.post<RespuestaNotaMedica>(
+      `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/completar`,
+      datos
     );
   }
 }

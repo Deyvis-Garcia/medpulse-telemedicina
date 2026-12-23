@@ -54,3 +54,14 @@ export interface CitaPaciente extends RespuestaCita {
 export interface RespuestaMensaje {
   mensaje: string;
 }
+
+export interface SolicitudNotaMedica {
+  diagnostico: string;
+  receta: string;
+}
+
+export interface RespuestaNotaMedica extends SolicitudNotaMedica {
+  id: string;
+  citaId: string;
+  creadoEn: string;
+}

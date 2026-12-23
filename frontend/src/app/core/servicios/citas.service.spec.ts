@@ -86,4 +86,23 @@ describe('ServicioCitas', () => {
     expect(solicitudCancelacion.request.method).toBe('PATCH');
     solicitudCancelacion.flush({ mensaje: 'Cita cancelada correctamente.' });
   });
+
+  it('envía diagnóstico y receta al completar una consulta', () => {
+    const datos = {
+      diagnostico: 'Migraña',
+      receta: 'Reposo e hidratación'
+    };
+
+    servicio.completarConsulta('cita-2', datos).subscribe();
+
+    const solicitud = controladorHttp.expectOne(`${urlConsultas}/cita-2/completar`);
+    expect(solicitud.request.method).toBe('POST');
+    expect(solicitud.request.body).toEqual(datos);
+    solicitud.flush({
+      id: 'nota-1',
+      citaId: 'cita-2',
+      ...datos,
+      creadoEn: '2026-12-23T12:00:00'
+    });
+  });
 });

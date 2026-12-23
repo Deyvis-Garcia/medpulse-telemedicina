@@ -60,6 +60,20 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'medico',
+    canActivate: [rolGuard],
+    data: { roles: ['MEDICO'] },
+    children: [
+      {
+        path: 'agenda',
+        loadComponent: () =>
+          import('./features/medico/agenda-medico.component').then(
+            (componente) => componente.AgendaMedicoComponent
+          )
+      }
+    ]
+  },
+  {
     path: '',
     pathMatch: 'full',
     redirectTo: 'login'
