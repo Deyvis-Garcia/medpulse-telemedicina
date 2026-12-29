@@ -21,7 +21,7 @@ services:
       - "6380:6379"
     networks:
       - medpulse_red
-  
+
   backend-medpulse:
     build:
       context: ./backend
@@ -36,9 +36,22 @@ services:
       REDIS_HOST: redis-medpulse
       REDIS_PORT: 6379
       REDIS_PASSWORD: redis_secret_2026
+      COOKIE_SECURE: "false"
     depends_on:
       - postgres-medpulse
       - redis-medpulse
+    networks:
+      - medpulse_red
+
+  frontend-medpulse:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: medpulse_frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend-medpulse
     networks:
       - medpulse_red
 
