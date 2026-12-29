@@ -46,7 +46,7 @@ export class RegistroComponent {
     this.servicioAutenticacion.registrar(nombreCompleto, correo, contrasena).subscribe({
       next: () => {
         this.enviando = false;
-        void this.router.navigateByUrl('/paciente/medicos').catch(() => {
+        void this.router.navigateByUrl('/paciente/mis-citas').catch(() => {
           this.mensajeError = 'Tu cuenta se creó, pero no se pudo abrir la página de pacientes.';
         });
       },

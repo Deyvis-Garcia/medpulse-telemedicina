@@ -1,6 +1,7 @@
 package com.medpulse.infraestructura.adaptador.entrada.web;
 
 import com.medpulse.aplicacion.dto.RespuestaAutenticacion;
+import com.medpulse.dominio.excepcion.ReglaNegocioExcepcion;
 import com.medpulse.dominio.modelo.RolUsuario;
 import com.medpulse.dominio.puerto.salida.TokenRevocadoPuerto;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.UsuarioEntidadJpa;
@@ -13,6 +14,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
@@ -21,8 +23,12 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +99,71 @@ class AutenticacionControladorTest {
         assertTrue(cookies.get(0).contains("tokenAcceso="));
         assertTrue(cookies.get(1).contains("tokenRefresco="));
         assertTrue(cookies.stream().allMatch(cookie -> cookie.contains("Max-Age=0")));
+    }
+
+    @Test
+    void loginRechazaCuentaDesactivada() {
+        SpringDataUsuarioRepositorio usuarioRepo = mock(SpringDataUsuarioRepositorio.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        ProveedorJwt proveedorJwt = mock(ProveedorJwt.class);
+        TokenRevocadoPuerto tokenRevocadoPuerto = mock(TokenRevocadoPuerto.class);
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        UsuarioEntidadJpa usuario = usuario();
+        usuario.setActivo(false);
+        when(usuarioRepo.findByCorreo(usuario.getCorreo())).thenReturn(Optional.of(usuario));
+        AutenticacionControlador controlador = controlador(
+                usuarioRepo, passwordEncoder, proveedorJwt, tokenRevocadoPuerto, redisTemplate, false);
+
+        ReglaNegocioExcepcion excepcion = assertThrows(ReglaNegocioExcepcion.class, () ->
+                controlador.login(new AutenticacionControlador.SolicitudLogin(usuario.getCorreo(), "clave")));
+
+        assertEquals("La cuenta está desactivada.", excepcion.getMessage());
+        verify(passwordEncoder, never()).matches("clave", "hash");
+    }
+
+    @Test
+    void refrescarRechazaCuentaDesactivadaSinRotarElToken() {
+        SpringDataUsuarioRepositorio usuarioRepo = mock(SpringDataUsuarioRepositorio.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        ProveedorJwt proveedorJwt = mock(ProveedorJwt.class);
+        TokenRevocadoPuerto tokenRevocadoPuerto = mock(TokenRevocadoPuerto.class);
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        Claims claims = mock(Claims.class);
+        UsuarioEntidadJpa usuario = usuario();
+        usuario.setActivo(false);
+        when(proveedorJwt.obtenerClaims("jwt-refresco")).thenReturn(claims);
+        when(claims.getId()).thenReturn("jti-refresco");
+        when(claims.get("tipo", String.class)).thenReturn("REFRESCO");
+        when(claims.get("usuarioId", String.class)).thenReturn(usuario.getId().toString());
+        when(tokenRevocadoPuerto.estaRevocado("jti-refresco")).thenReturn(false);
+        when(usuarioRepo.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("tokenRefresco", "jwt-refresco"));
+        AutenticacionControlador controlador = controlador(
+                usuarioRepo, passwordEncoder, proveedorJwt, tokenRevocadoPuerto, redisTemplate, false);
+
+        ReglaNegocioExcepcion excepcion = assertThrows(ReglaNegocioExcepcion.class,
+                () -> controlador.refrescar(request));
+
+        assertEquals("La cuenta está desactivada.", excepcion.getMessage());
+        verify(tokenRevocadoPuerto, never()).revocarToken(anyString(), anyLong());
+    }
+
+    @Test
+    void sesionActualDevuelveDatosBasicosDelUsuarioAutenticado() {
+        SpringDataUsuarioRepositorio usuarioRepo = mock(SpringDataUsuarioRepositorio.class);
+        UsuarioEntidadJpa usuario = usuario();
+        usuario.setNombreCompleto("Paciente Demo");
+        when(usuarioRepo.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+        var auth = new UsernamePasswordAuthenticationToken(usuario.getId().toString(), null, List.of());
+        AutenticacionControlador controlador = controlador(
+                usuarioRepo, mock(PasswordEncoder.class), mock(ProveedorJwt.class),
+                mock(TokenRevocadoPuerto.class), mock(StringRedisTemplate.class), false);
+
+        ResponseEntity<AutenticacionControlador.ResumenSesion> respuesta = controlador.obtenerSesionActual(auth);
+
+        assertEquals(new AutenticacionControlador.ResumenSesion(
+                usuario.getId(), "Paciente Demo", usuario.getCorreo(), "PACIENTE", true), respuesta.getBody());
     }
 
     private UsuarioEntidadJpa usuario() {

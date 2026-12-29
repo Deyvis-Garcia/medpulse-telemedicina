@@ -87,12 +87,35 @@ describe('authInterceptor', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('no intenta refrescar cuando /me responde 401', () => {
+    let falloSesion: unknown;
+
+    TestBed.inject(HttpClient).get(`${urlApi}/autenticacion/me`).subscribe({
+      error: (error: unknown) => (falloSesion = error)
+    });
+    controladorHttp.expectOne(`${urlApi}/autenticacion/me`).flush(
+      {},
+      { status: 401, statusText: 'Unauthorized' }
+    );
+
+    controladorHttp.expectNone(`${urlApi}/autenticacion/refrescar`);
+    expect(falloSesion).toBeTruthy();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('limpia el perfil y navega a login cuando falla el refresco', () => {
     servicioAutenticacion.login('persona@medpulse.com', 'clave').subscribe();
     controladorHttp.expectOne(`${urlApi}/autenticacion/login`).flush({
       usuarioId: 'usuario-1',
       correo: 'persona@medpulse.com',
       rol: 'PACIENTE'
+    });
+    controladorHttp.expectOne(`${urlApi}/autenticacion/me`).flush({
+      id: 'usuario-1',
+      correo: 'persona@medpulse.com',
+      nombreCompleto: 'Persona MedPulse',
+      rol: 'PACIENTE',
+      activo: true
     });
     const http = TestBed.inject(HttpClient);
     let falloPeticion: unknown;

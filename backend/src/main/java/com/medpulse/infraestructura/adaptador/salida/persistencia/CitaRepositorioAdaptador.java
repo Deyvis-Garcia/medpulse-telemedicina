@@ -35,6 +35,7 @@ public class CitaRepositorioAdaptador implements CitaRepositorioPuerto {
         entidad.setHoraInicio(cita.getHoraInicio());
         entidad.setHoraFin(cita.getHoraFin());
         entidad.setEsTelemedicina(cita.isEsTelemedicina());
+        entidad.setSalaIniciada(cita.isSalaIniciada());
         entidad.setTipoCobertura(cita.getTipoCobertura());
         entidad.setPrecioFinal(cita.getPrecioFinal());
         entidad.setEstado(cita.getEstado());
@@ -58,7 +59,7 @@ public class CitaRepositorioAdaptador implements CitaRepositorioPuerto {
     private CitaMedica aDominio(CitaMedicaEntidadJpa e) {
         return new CitaMedica(
                 e.getId(), e.getPacienteId(), e.getMedicoId(), e.getFechaCita(),
-                e.getHoraInicio(), e.getHoraFin(), e.isEsTelemedicina(),
+                e.getHoraInicio(), e.getHoraFin(), e.isEsTelemedicina(), e.isSalaIniciada(),
                 e.getTipoCobertura(), e.getPrecioFinal(), e.getEstado(), e.getEnlaceReunion()
         );
     }

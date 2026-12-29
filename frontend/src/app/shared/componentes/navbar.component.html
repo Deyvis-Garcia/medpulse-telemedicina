@@ -1,0 +1,52 @@
+@if (perfilSesion(); as perfil) {
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+      <div class="text-lg font-bold tracking-tight text-slate-900">
+        <span class="text-blue-700">Med</span>Pulse
+      </div>
+
+      <div class="relative">
+        <button type="button" (click)="alternarMenu()" [attr.aria-expanded]="menuAbierto"
+          aria-label="Abrir menú de perfil"
+          class="flex h-11 w-11 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200">
+          {{ obtenerIniciales(perfil.nombreCompleto || perfil.correo) }}
+        </button>
+
+        @if (menuAbierto) {
+          <section role="menu" aria-label="Menú de perfil"
+            class="absolute right-0 top-14 z-50 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div class="border-b border-slate-100 px-5 py-4">
+              <p class="font-semibold text-slate-900">{{ perfil.nombreCompleto || perfil.correo }}</p>
+              <p class="mt-1 break-all text-sm text-slate-500">{{ perfil.correo }}</p>
+              <span class="mt-3 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
+                {{ etiquetaRol(perfil.rol) }}
+              </span>
+            </div>
+
+            @if (errorSesion) {
+              <p role="alert" class="mx-4 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {{ errorSesion }}
+              </p>
+            }
+
+            <div class="space-y-1 p-2">
+              <button type="button" role="menuitem" (click)="abrirCambioContrasena()"
+                class="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                Cambiar contraseña
+              </button>
+              <button type="button" role="menuitem" (click)="cerrarSesion()" [disabled]="cerrandoSesion"
+                class="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60">
+                {{ cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión' }}
+              </button>
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+  </header>
+
+  <app-modal-cambiar-contrasena
+    [abierto]="mostrarModalContrasena"
+    (solicitudCierre)="mostrarModalContrasena = false">
+  </app-modal-cambiar-contrasena>
+}

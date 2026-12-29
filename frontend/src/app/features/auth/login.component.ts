@@ -8,7 +8,7 @@ import { ServicioAutenticacion } from '../../core/servicios/auth.service';
 const RUTAS_POR_ROL: Record<RolUsuario, string> = {
   ADMINISTRADOR: '/admin/panel',
   MEDICO: '/medico/agenda',
-  PACIENTE: '/paciente/medicos'
+  PACIENTE: '/paciente/mis-citas'
 };
 
 @Component({

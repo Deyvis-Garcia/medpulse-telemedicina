@@ -55,7 +55,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'medicos'
+        redirectTo: 'mis-citas'
       }
     ]
   },
@@ -76,6 +76,10 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    redirectTo: 'login'
+  },
+  {
+    path: '**',
     redirectTo: 'login'
   }
 ];

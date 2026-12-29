@@ -10,4 +10,13 @@ export interface UsuarioSesion {
   id: string;
   correo: string;
   rol: RolUsuario;
+  nombreCompleto?: string;
+}
+
+export interface ResumenSesionActual {
+  id: string;
+  correo: string;
+  rol: RolUsuario;
+  nombreCompleto: string;
+  activo: boolean;
 }

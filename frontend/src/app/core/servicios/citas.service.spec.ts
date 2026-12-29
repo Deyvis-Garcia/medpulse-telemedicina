@@ -87,6 +87,24 @@ describe('ServicioCitas', () => {
     solicitudCancelacion.flush({ mensaje: 'Cita cancelada correctamente.' });
   });
 
+  it('carga la agenda médica y la nota médica de una cita', () => {
+    servicio.listarAgendaMedico().subscribe();
+    const solicitudAgenda = controladorHttp.expectOne(`${urlConsultas}/agenda-medico`);
+    expect(solicitudAgenda.request.method).toBe('GET');
+    solicitudAgenda.flush([]);
+
+    servicio.obtenerNotaMedica('cita-2').subscribe();
+    const solicitudNota = controladorHttp.expectOne(`${urlConsultas}/cita-2/nota`);
+    expect(solicitudNota.request.method).toBe('GET');
+    solicitudNota.flush({
+      id: 'nota-1',
+      citaId: 'cita-2',
+      diagnostico: 'Migraña',
+      receta: 'Reposo',
+      creadoEn: '2026-12-23T12:00:00'
+    });
+  });
+
   it('envía diagnóstico y receta al completar una consulta', () => {
     const datos = {
       diagnostico: 'Migraña',
@@ -103,6 +121,27 @@ describe('ServicioCitas', () => {
       citaId: 'cita-2',
       ...datos,
       creadoEn: '2026-12-23T12:00:00'
+    });
+  });
+
+  it('filtra la agenda por fecha y registra el inicio de una teleconsulta', () => {
+    servicio.listarAgendaMedico('2026-12-25').subscribe();
+    const solicitudAgenda = controladorHttp.expectOne(
+      (peticion) =>
+        peticion.url === `${urlConsultas}/agenda-medico` &&
+        peticion.params.get('desdeFecha') === '2026-12-25'
+    );
+    expect(solicitudAgenda.request.method).toBe('GET');
+    solicitudAgenda.flush([]);
+
+    servicio.iniciarTeleconsulta('cita-3').subscribe();
+    const solicitudInicio = controladorHttp.expectOne(
+      `${urlConsultas}/cita-3/iniciar-teleconsulta`
+    );
+    expect(solicitudInicio.request.method).toBe('PATCH');
+    solicitudInicio.flush({
+      enlaceReunion: 'https://ejemplo.test/reunion',
+      mensaje: 'Teleconsulta iniciada correctamente.'
     });
   });
 });

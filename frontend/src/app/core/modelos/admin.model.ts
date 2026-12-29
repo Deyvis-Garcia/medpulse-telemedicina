@@ -42,6 +42,22 @@ export interface DatosCrearMedico {
   numeroColegiatura: string;
 }
 
+export interface DatosCrearEspecialidad {
+  nombre: string;
+  tarifaBase: number;
+}
+
+export interface DatosRegistrarHorario {
+  diaSemana: number;
+  horaInicio: string;
+  horaFin: string;
+}
+
+export interface HorarioMedicoAdmin extends DatosRegistrarHorario {
+  id: string;
+  medicoId: string;
+}
+
 export interface RespuestaCrearMedico {
   mensaje: string;
   medicoId: string;

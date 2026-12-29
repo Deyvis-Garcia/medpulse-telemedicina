@@ -60,6 +60,7 @@ public class AutenticacionControlador {
     public record SolicitudOlvideContrasena(String correo) {}
     public record SolicitudRestablecerContrasena(String token, String nuevaContrasena) {}
     public record SolicitudCambioContrasena(String contrasenaActual, String nuevaContrasena) {}
+    public record ResumenSesion(UUID id, String nombreCompleto, String correo, String rol, boolean activo) {}
 
     @PostMapping("/registrar")
     public ResponseEntity<RespuestaAutenticacion> registrar(@RequestBody SolicitudRegistro solicitud) {
@@ -82,10 +83,27 @@ public class AutenticacionControlador {
         UsuarioEntidadJpa usuario = usuarioRepo.findByCorreo(solicitud.correo())
                 .orElseThrow(() -> new ReglaNegocioExcepcion("Credenciales inválidas."));
 
+        if (!usuario.isActivo()) {
+            throw new ReglaNegocioExcepcion("La cuenta está desactivada.");
+        }
         if (!passwordEncoder.matches(solicitud.contrasena(), usuario.getContrasenaHash())) {
             throw new ReglaNegocioExcepcion("Credenciales inválidas.");
         }
         return respuestaAutenticada(usuario);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ResumenSesion> obtenerSesionActual(Authentication auth) {
+        UUID usuarioId = UUID.fromString(auth.getName());
+        UsuarioEntidadJpa usuario = usuarioRepo.findById(usuarioId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Usuario no encontrado."));
+        return ResponseEntity.ok(new ResumenSesion(
+                usuario.getId(),
+                usuario.getNombreCompleto(),
+                usuario.getCorreo(),
+                usuario.getRol().name(),
+                usuario.isActivo()
+        ));
     }
 
     @PostMapping("/refrescar")
@@ -102,12 +120,15 @@ public class AutenticacionControlador {
             throw new ReglaNegocioExcepcion("Refresh token inválido o revocado.");
         }
 
-        // Rotación de Refresh Token: revocamos el anterior en Redis
-        tokenRevocadoPuerto.revocarToken(jti, proveedorJwt.obtenerSegundosRestantes(claims));
-
         UUID usuarioId = UUID.fromString(claims.get("usuarioId", String.class));
         UsuarioEntidadJpa usuario = usuarioRepo.findById(usuarioId)
                 .orElseThrow(() -> new ReglaNegocioExcepcion("Usuario no encontrado."));
+        if (!usuario.isActivo()) {
+            throw new ReglaNegocioExcepcion("La cuenta está desactivada.");
+        }
+
+        // Rotación de Refresh Token: revocamos el anterior en Redis
+        tokenRevocadoPuerto.revocarToken(jti, proveedorJwt.obtenerSegundosRestantes(claims));
 
         return respuestaAutenticada(usuario);
     }

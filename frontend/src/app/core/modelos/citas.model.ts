@@ -44,11 +44,23 @@ export interface RespuestaCita {
 }
 
 export interface CitaPaciente extends RespuestaCita {
+  nombrePaciente: string;
+  nombreMedico: string;
+  salaIniciada: boolean;
+  diagnostico: string | null;
+  receta: string | null;
   medico?: {
     usuario?: {
       nombreCompleto?: string;
     };
   };
+}
+
+export type CitaDetallada = CitaPaciente;
+
+export interface RespuestaInicioTeleconsulta {
+  enlaceReunion: string;
+  mensaje: string;
 }
 
 export interface RespuestaMensaje {

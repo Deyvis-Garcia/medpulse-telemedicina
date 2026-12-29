@@ -4,6 +4,7 @@ import com.medpulse.dominio.modelo.RolUsuario;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.*;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.*;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,7 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 @Component
+@Profile("!prod")
 public class CargadorDatosIniciales implements CommandLineRunner {
 
     private final SpringDataEspecialidadRepositorio especialidadRepo;

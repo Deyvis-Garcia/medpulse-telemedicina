@@ -34,6 +34,9 @@ public class CitaMedicaEntidadJpa {
     @Column(name = "es_telemedicina", nullable = false)
     private boolean esTelemedicina;
 
+    @Column(name = "sala_iniciada", nullable = false)
+    private boolean salaIniciada = false;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_cobertura", nullable = false, length = 25)
     private TipoCobertura tipoCobertura;
@@ -65,6 +68,8 @@ public class CitaMedicaEntidadJpa {
     public void setHoraFin(LocalTime horaFin) { this.horaFin = horaFin; }
     public boolean isEsTelemedicina() { return esTelemedicina; }
     public void setEsTelemedicina(boolean esTelemedicina) { this.esTelemedicina = esTelemedicina; }
+    public boolean isSalaIniciada() { return salaIniciada; }
+    public void setSalaIniciada(boolean salaIniciada) { this.salaIniciada = salaIniciada; }
     public TipoCobertura getTipoCobertura() { return tipoCobertura; }
     public void setTipoCobertura(TipoCobertura tipoCobertura) { this.tipoCobertura = tipoCobertura; }
     public BigDecimal getPrecioFinal() { return precioFinal; }

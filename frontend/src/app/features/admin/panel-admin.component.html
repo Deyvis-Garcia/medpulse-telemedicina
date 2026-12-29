@@ -60,6 +60,18 @@
             Médicos
             <span class="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ medicos.length }}</span>
           </button>
+          <button
+            type="button"
+            [attr.aria-selected]="pestanaActiva === 'especialidades-horarios'"
+            [class.border-blue-700]="pestanaActiva === 'especialidades-horarios'"
+            [class.text-blue-700]="pestanaActiva === 'especialidades-horarios'"
+            [class.border-transparent]="pestanaActiva !== 'especialidades-horarios'"
+            [class.text-slate-500]="pestanaActiva !== 'especialidades-horarios'"
+            class="border-b-2 px-1 py-4 text-sm font-semibold transition hover:text-blue-700"
+            (click)="seleccionarPestana('especialidades-horarios')"
+          >
+            Especialidades y horarios
+          </button>
         </nav>
       </div>
 
@@ -149,7 +161,7 @@
             <p class="py-4 text-center text-sm text-slate-500" role="status">Cargando pacientes...</p>
           }
         </div>
-      } @else {
+      } @else if (pestanaActiva === 'medicos') {
         <div class="p-4 sm:p-6">
           <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -315,6 +327,119 @@
           </div>
           @if (cargandoMedicos) {
             <p class="py-4 text-center text-sm text-slate-500" role="status">Cargando médicos...</p>
+          }
+        </div>
+      } @else {
+        <div class="grid gap-6 p-4 sm:p-6 lg:grid-cols-2">
+          <section class="rounded-2xl border border-slate-200 p-4 sm:p-5">
+            <div class="mb-5">
+              <h2 class="text-lg font-semibold text-slate-900">Crear especialidad</h2>
+              <p class="mt-1 text-sm text-slate-500">Agrega una especialidad y su tarifa base.</p>
+            </div>
+            @if (errorEspecialidades) {
+              <p role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {{ errorEspecialidades }}
+              </p>
+            }
+            @if (cargandoEspecialidades) {
+              <p role="status" class="mb-4 text-sm text-slate-500">Cargando especialidades...</p>
+            }
+            <form class="space-y-4" [formGroup]="formularioEspecialidad" (ngSubmit)="registrarEspecialidad()" novalidate>
+              <div>
+                <label for="especialidad-nombre" class="mb-1.5 block text-sm font-medium text-slate-700">Nombre</label>
+                <input id="especialidad-nombre" type="text" formControlName="nombre"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                @if (formularioEspecialidad.controls.nombre.touched && formularioEspecialidad.controls.nombre.invalid) {
+                  <p class="mt-1 text-xs text-rose-600">El nombre es obligatorio.</p>
+                }
+              </div>
+              <div>
+                <label for="especialidad-tarifa" class="mb-1.5 block text-sm font-medium text-slate-700">Tarifa base</label>
+                <input id="especialidad-tarifa" type="number" min="0" step="0.01" formControlName="tarifaBase"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                @if (formularioEspecialidad.controls.tarifaBase.touched && formularioEspecialidad.controls.tarifaBase.invalid) {
+                  <p class="mt-1 text-xs text-rose-600">Ingresa una tarifa igual o mayor que cero.</p>
+                }
+              </div>
+              <button type="submit" [disabled]="guardando"
+                class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
+                {{ guardando ? 'Guardando...' : 'Crear especialidad' }}
+              </button>
+            </form>
+            @if (especialidades.length > 0) {
+              <ul class="mt-6 divide-y divide-slate-100 border-t border-slate-100">
+                @for (especialidad of especialidades; track especialidad.id) {
+                  <li class="flex justify-between gap-3 py-3 text-sm">
+                    <span class="font-medium text-slate-800">{{ especialidad.nombre }}</span>
+                    <span class="text-slate-500">{{ especialidad.tarifaBase }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <section class="rounded-2xl border border-slate-200 p-4 sm:p-5">
+            <div class="mb-5">
+              <h2 class="text-lg font-semibold text-slate-900">Registrar horario médico</h2>
+              <p class="mt-1 text-sm text-slate-500">Define el día y el rango horario semanal de un médico.</p>
+            </div>
+            @if (errorMedicos) {
+              <p role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {{ errorMedicos }}
+              </p>
+            } @else if (cargandoMedicos) {
+              <p role="status" class="mb-4 text-sm text-slate-500">Cargando médicos...</p>
+            }
+            <form class="space-y-4" [formGroup]="formularioHorario" (ngSubmit)="registrarHorario()" novalidate>
+              <div>
+                <label for="horario-medico" class="mb-1.5 block text-sm font-medium text-slate-700">Médico</label>
+                <select id="horario-medico" formControlName="medicoId"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                  <option value="">Selecciona un médico</option>
+                  @for (medico of medicos; track medico.medicoId) {
+                    <option [value]="medico.medicoId">{{ medico.nombreCompleto }} · {{ medico.especialidadNombre }}</option>
+                  }
+                </select>
+                @if (formularioHorario.controls.medicoId.touched && formularioHorario.controls.medicoId.invalid) {
+                  <p class="mt-1 text-xs text-rose-600">Selecciona un médico.</p>
+                }
+              </div>
+              <div>
+                <label for="horario-dia" class="mb-1.5 block text-sm font-medium text-slate-700">Día de la semana</label>
+                <select id="horario-dia" formControlName="diaSemana"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100">
+                  <option [ngValue]="1">Lunes</option>
+                  <option [ngValue]="2">Martes</option>
+                  <option [ngValue]="3">Miércoles</option>
+                  <option [ngValue]="4">Jueves</option>
+                  <option [ngValue]="5">Viernes</option>
+                  <option [ngValue]="6">Sábado</option>
+                  <option [ngValue]="7">Domingo</option>
+                </select>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="horario-inicio" class="mb-1.5 block text-sm font-medium text-slate-700">Hora de inicio</label>
+                  <input id="horario-inicio" type="time" formControlName="horaInicio"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                </div>
+                <div>
+                  <label for="horario-fin" class="mb-1.5 block text-sm font-medium text-slate-700">Hora de fin</label>
+                  <input id="horario-fin" type="time" formControlName="horaFin"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+                </div>
+              </div>
+              <button type="submit" [disabled]="guardando || medicos.length === 0"
+                class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                {{ guardando ? 'Guardando...' : 'Registrar horario' }}
+              </button>
+            </form>
+          </section>
+
+          @if (errorAccion) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 lg:col-span-2">
+              {{ errorAccion }}
+            </div>
           }
         </div>
       }

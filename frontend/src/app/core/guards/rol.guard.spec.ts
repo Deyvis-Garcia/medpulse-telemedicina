@@ -50,6 +50,6 @@ describe('rolGuard', () => {
     const resultado = evaluarGuard(['MEDICO']);
 
     expect(resultado instanceof UrlTree).toBeTrue();
-    expect(router.serializeUrl(resultado as UrlTree)).toBe('/paciente/medicos');
+    expect(router.serializeUrl(resultado as UrlTree)).toBe('/paciente/mis-citas');
   });
 });

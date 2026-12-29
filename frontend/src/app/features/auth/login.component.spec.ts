@@ -42,7 +42,7 @@ describe('IniciarSesionComponent', () => {
     const destinos: Array<[RolUsuario, string]> = [
       ['ADMINISTRADOR', '/admin/panel'],
       ['MEDICO', '/medico/agenda'],
-      ['PACIENTE', '/paciente/medicos']
+      ['PACIENTE', '/paciente/mis-citas']
     ];
 
     for (const [rol, destino] of destinos) {

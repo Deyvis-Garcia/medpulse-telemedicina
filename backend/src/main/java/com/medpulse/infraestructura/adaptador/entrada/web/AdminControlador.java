@@ -3,9 +3,11 @@ package com.medpulse.infraestructura.adaptador.entrada.web;
 import com.medpulse.dominio.excepcion.ReglaNegocioExcepcion;
 import com.medpulse.dominio.modelo.RolUsuario;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.EspecialidadEntidadJpa;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.HorarioMedicoEntidadJpa;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.MedicoEntidadJpa;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.UsuarioEntidadJpa;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataEspecialidadRepositorio;
+import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataHorarioMedicoRepositorio;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataMedicoRepositorio;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataUsuarioRepositorio;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,16 +31,20 @@ public class AdminControlador {
     private final SpringDataUsuarioRepositorio usuarioRepo;
     private final SpringDataMedicoRepositorio medicoRepo;
     private final SpringDataEspecialidadRepositorio especialidadRepo;
+    private final SpringDataHorarioMedicoRepositorio horarioRepo;
     private final PasswordEncoder passwordEncoder;
 
-    public AdminControlador(SpringDataUsuarioRepositorio usuarioRepo, SpringDataMedicoRepositorio medicoRepo, SpringDataEspecialidadRepositorio especialidadRepo, PasswordEncoder passwordEncoder) {
+    public AdminControlador(SpringDataUsuarioRepositorio usuarioRepo, SpringDataMedicoRepositorio medicoRepo, SpringDataEspecialidadRepositorio especialidadRepo, SpringDataHorarioMedicoRepositorio horarioRepo, PasswordEncoder passwordEncoder) {
         this.usuarioRepo = usuarioRepo;
         this.medicoRepo = medicoRepo;
         this.especialidadRepo = especialidadRepo;
+        this.horarioRepo = horarioRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
     public record SolicitudCrearMedico(String nombreCompleto, String correo, String contrasenaTemporal, Integer especialidadId, String numeroColegiatura) {}
+    public record SolicitudCrearEspecialidad(String nombre, BigDecimal tarifaBase) {}
+    public record SolicitudRegistrarHorario(int diaSemana, LocalTime horaInicio, LocalTime horaFin) {}
     public record ResumenPacienteDto(UUID id, String nombreCompleto, String correo, boolean activo) {}
     public record SolicitudActualizarPaciente(String nombreCompleto, String correo, Boolean activo) {}
     public record ResumenMedicoAdminDto(UUID medicoId, UUID usuarioId, String nombreCompleto, String correo, Integer especialidadId, String especialidadNombre, String numeroColegiatura, boolean activo) {}
@@ -75,6 +83,35 @@ public class AdminControlador {
         ));
     }
 
+    @PostMapping("/especialidades")
+    public ResponseEntity<EspecialidadEntidadJpa> crearEspecialidad(@RequestBody SolicitudCrearEspecialidad solicitud) {
+        EspecialidadEntidadJpa especialidad = new EspecialidadEntidadJpa();
+        especialidad.setNombre(solicitud.nombre());
+        especialidad.setTarifaBase(solicitud.tarifaBase());
+        return ResponseEntity.status(HttpStatus.CREATED).body(especialidadRepo.save(especialidad));
+    }
+
+    @PostMapping("/medicos/{medicoId}/horarios")
+    public ResponseEntity<HorarioMedicoEntidadJpa> registrarHorario(
+            @PathVariable UUID medicoId,
+            @RequestBody SolicitudRegistrarHorario solicitud) {
+        medicoRepo.findById(medicoId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Médico no encontrado."));
+        if (solicitud.diaSemana() < 1 || solicitud.diaSemana() > 7
+                || solicitud.horaInicio() == null || solicitud.horaFin() == null
+                || !solicitud.horaInicio().isBefore(solicitud.horaFin())) {
+            throw new ReglaNegocioExcepcion("El horario semanal especificado no es válido.");
+        }
+
+        HorarioMedicoEntidadJpa horario = new HorarioMedicoEntidadJpa();
+        horario.setId(UUID.randomUUID());
+        horario.setMedicoId(medicoId);
+        horario.setDiaSemana(solicitud.diaSemana());
+        horario.setHoraInicio(solicitud.horaInicio());
+        horario.setHoraFin(solicitud.horaFin());
+        return ResponseEntity.status(HttpStatus.CREATED).body(horarioRepo.save(horario));
+    }
+
     // --- GESTIÓN DE PACIENTES (CLIENTES) ---
     @GetMapping("/pacientes")
     public ResponseEntity<List<ResumenPacienteDto>> listarPacientes(@RequestParam(required = false, defaultValue = "") String nombre) {
@@ -86,6 +123,9 @@ public class AdminControlador {
     @PutMapping("/pacientes/{usuarioId}")
     public ResponseEntity<ResumenPacienteDto> actualizarPaciente(@PathVariable UUID usuarioId, @RequestBody SolicitudActualizarPaciente solicitud) {
         UsuarioEntidadJpa usuario = usuarioRepo.findById(usuarioId).orElseThrow(() -> new ReglaNegocioExcepcion("Paciente no encontrado."));
+        if (usuario.getRol() != RolUsuario.PACIENTE) {
+            throw new ReglaNegocioExcepcion("El usuario especificado no tiene rol PACIENTE.");
+        }
         actualizarDatosBaseUsuario(usuario, solicitud.correo(), solicitud.nombreCompleto(), solicitud.activo());
 
         return ResponseEntity.ok(new ResumenPacienteDto(

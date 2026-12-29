@@ -91,4 +91,22 @@ describe('ServicioAdmin', () => {
     expect(solicitudEspecialidades.request.method).toBe('GET');
     solicitudEspecialidades.flush([]);
   });
+
+  it('crea especialidades y registra horarios semanales para médicos', () => {
+    const especialidad = { nombre: 'Neurología', tarifaBase: 120 };
+    servicio.crearEspecialidad(especialidad).subscribe();
+    const solicitudEspecialidad = controladorHttp.expectOne(`${urlAdmin}/especialidades`);
+    expect(solicitudEspecialidad.request.method).toBe('POST');
+    expect(solicitudEspecialidad.request.body).toEqual(especialidad);
+    solicitudEspecialidad.flush({ id: 3, ...especialidad });
+
+    const horario = { diaSemana: 1, horaInicio: '09:00', horaFin: '17:00' };
+    servicio.registrarHorario('medico-1', horario).subscribe();
+    const solicitudHorario = controladorHttp.expectOne(
+      `${urlAdmin}/medicos/medico-1/horarios`
+    );
+    expect(solicitudHorario.request.method).toBe('POST');
+    expect(solicitudHorario.request.body).toEqual(horario);
+    solicitudHorario.flush({ id: 'horario-1', medicoId: 'medico-1', ...horario });
+  });
 });

@@ -21,8 +21,9 @@ export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
   const esApi = ruta.includes('/api/v1/');
   const estaExenta = RUTAS_SIN_AUTENTICACION.some((rutaExenta) => ruta.endsWith(rutaExenta));
   const esRutaRefresco = ruta.endsWith('/autenticacion/refrescar');
+  const esRutaSesion = ruta.endsWith('/autenticacion/me');
   const requiereAutenticacion = esApi && !estaExenta;
-  const puedeRefrescar = requiereAutenticacion && !esRutaRefresco;
+  const puedeRefrescar = requiereAutenticacion && !esRutaRefresco && !esRutaSesion;
   const solicitudAutorizada = esApi
     ? solicitud.clone({ withCredentials: true })
     : solicitud;

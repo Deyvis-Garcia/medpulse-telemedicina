@@ -3,10 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   BloqueHorario,
+  CitaDetallada,
   CitaPaciente,
   EspecialidadCita,
   MedicoCita,
   RespuestaNotaMedica,
+  RespuestaInicioTeleconsulta,
   RespuestaCita,
   RespuestaMensaje,
   SolicitudNotaMedica,
@@ -48,6 +50,26 @@ export class ServicioCitas {
 
   listarMisCitas(): Observable<CitaPaciente[]> {
     return this.http.get<CitaPaciente[]>(`${this.urlBaseConsultas}/mis-citas`);
+  }
+
+  listarAgendaMedico(desdeFecha?: string): Observable<CitaDetallada[]> {
+    const opciones = desdeFecha
+      ? { params: new HttpParams().set('desdeFecha', desdeFecha) }
+      : {};
+    return this.http.get<CitaDetallada[]>(`${this.urlBaseConsultas}/agenda-medico`, opciones);
+  }
+
+  iniciarTeleconsulta(citaId: string): Observable<RespuestaInicioTeleconsulta> {
+    return this.http.patch<RespuestaInicioTeleconsulta>(
+      `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/iniciar-teleconsulta`,
+      {}
+    );
+  }
+
+  obtenerNotaMedica(citaId: string): Observable<RespuestaNotaMedica> {
+    return this.http.get<RespuestaNotaMedica>(
+      `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/nota`
+    );
   }
 
   cancelarCita(citaId: string): Observable<RespuestaMensaje> {

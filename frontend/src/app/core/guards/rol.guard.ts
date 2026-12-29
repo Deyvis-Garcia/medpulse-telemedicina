@@ -6,7 +6,7 @@ import { ServicioAutenticacion } from '../servicios/auth.service';
 const RUTAS_PRINCIPALES: Record<RolUsuario, string> = {
   ADMINISTRADOR: '/admin/panel',
   MEDICO: '/medico/agenda',
-  PACIENTE: '/paciente/medicos'
+  PACIENTE: '/paciente/mis-citas'
 };
 
 export const rolGuard: CanActivateFn = (ruta) => {

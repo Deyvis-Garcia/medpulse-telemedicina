@@ -5,13 +5,15 @@ import { map } from 'rxjs';
 import { ServicioAdmin } from '../../core/servicios/admin.service';
 import {
   DatosActualizarPaciente,
+  DatosCrearEspecialidad,
   DatosCrearMedico,
+  DatosRegistrarHorario,
   EspecialidadAdmin,
   MedicoAdmin,
   PacienteAdmin
 } from '../../core/modelos/admin.model';
 
-type PestanaAdmin = 'pacientes' | 'medicos';
+type PestanaAdmin = 'pacientes' | 'medicos' | 'especialidades-horarios';
 type EdicionAdmin =
   | { tipo: 'paciente'; id: string }
   | { tipo: 'medico'; id: string };
@@ -63,6 +65,36 @@ export class PanelAdminComponent implements OnInit {
     })
   });
 
+  readonly formularioEspecialidad = new FormGroup({
+    nombre: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required]
+    }),
+    tarifaBase: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0)]
+    })
+  });
+
+  readonly formularioHorario = new FormGroup({
+    medicoId: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required]
+    }),
+    diaSemana: new FormControl(1, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1), Validators.max(7)]
+    }),
+    horaInicio: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required]
+    }),
+    horaFin: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required]
+    })
+  });
+
   pestanaActiva: PestanaAdmin = 'pacientes';
   pacientes: PacienteAdmin[] = [];
   medicos: MedicoAdmin[] = [];
@@ -104,6 +136,57 @@ export class PanelAdminComponent implements OnInit {
           'No se pudieron cargar los pacientes.'
         );
         this.cargandoPacientes = false;
+      }
+    });
+  }
+
+  registrarEspecialidad(): void {
+    this.errorAccion = null;
+    if (this.formularioEspecialidad.invalid) {
+      this.formularioEspecialidad.markAllAsTouched();
+      return;
+    }
+
+    this.guardando = true;
+    const datos: DatosCrearEspecialidad = this.formularioEspecialidad.getRawValue();
+    this.servicioAdmin.crearEspecialidad(datos).subscribe({
+      next: (especialidad) => {
+        this.guardando = false;
+        this.formularioEspecialidad.reset();
+        this.mensajeExito = `Se creó la especialidad ${especialidad.nombre}.`;
+        this.cargarEspecialidades();
+      },
+      error: (error: unknown) => {
+        this.errorAccion = this.obtenerMensajeError(error, 'No se pudo crear la especialidad.');
+        this.guardando = false;
+      }
+    });
+  }
+
+  registrarHorario(): void {
+    this.errorAccion = null;
+    if (this.formularioHorario.invalid) {
+      this.formularioHorario.markAllAsTouched();
+      return;
+    }
+
+    this.guardando = true;
+    const { medicoId, ...datosHorario } = this.formularioHorario.getRawValue();
+    const datos: DatosRegistrarHorario = datosHorario;
+    this.servicioAdmin.registrarHorario(medicoId, datos).subscribe({
+      next: () => {
+        this.guardando = false;
+        this.formularioHorario.reset({
+          medicoId,
+          diaSemana: 1,
+          horaInicio: '',
+          horaFin: ''
+        });
+        this.mensajeExito = 'El horario del médico se registró correctamente.';
+      },
+      error: (error: unknown) => {
+        this.errorAccion = this.obtenerMensajeError(error, 'No se pudo registrar el horario.');
+        this.guardando = false;
       }
     });
   }

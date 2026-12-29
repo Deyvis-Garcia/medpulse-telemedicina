@@ -1,110 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgClass } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { EMPTY, catchError, interval, switchMap } from 'rxjs';
 import { CitaPaciente } from '../../core/modelos/citas.model';
 import { ServicioCitas } from '../../core/servicios/citas.service';
 
 @Component({
   selector: 'app-mis-citas',
   standalone: true,
-  imports: [NgClass, RouterLink],
-  template: `
-    <main class="min-h-screen bg-slate-50 px-4 py-10 sm:px-6">
-      <section class="mx-auto max-w-4xl">
-        <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="text-sm font-semibold uppercase tracking-wide text-blue-700">MedPulse</p>
-            <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Mis citas</h1>
-            <p class="mt-2 text-slate-600">Consulta tus próximas y anteriores atenciones.</p>
-          </div>
-          <a routerLink="/paciente/medicos"
-            class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">
-            Reservar una cita
-          </a>
-        </header>
-
-        @if (error) {
-          <p role="alert" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            {{ error }}
-          </p>
-        }
-
-        @if (cargando) {
-          <p class="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            Cargando tus citas...
-          </p>
-        } @else if (citas.length === 0) {
-          <section class="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-            <h2 class="text-lg font-semibold text-slate-900">Aún no tienes citas</h2>
-            <p class="mt-2 text-sm text-slate-600">Cuando reserves una cita, aparecerá aquí.</p>
-          </section>
-        } @else {
-          <div class="space-y-4">
-            @for (cita of citas; track cita.id) {
-              <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p class="text-sm text-slate-500">Cita del {{ cita.fechaCita }}</p>
-                    <h2 class="mt-1 text-lg font-semibold text-slate-900">
-                      {{ cita.horaInicio.slice(0, 5) }} – {{ cita.horaFin.slice(0, 5) }}
-                    </h2>
-                    <p class="mt-1 text-sm text-slate-600">Médico: {{ cita.medicoId }}</p>
-                  </div>
-                  <span class="rounded-full px-3 py-1 text-xs font-semibold"
-                    [ngClass]="clasesEstado(cita.estado)">
-                    {{ etiquetaEstado(cita.estado) }}
-                  </span>
-                </div>
-
-                <dl class="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt class="text-slate-500">Modalidad</dt>
-                    <dd class="mt-1 font-medium text-slate-800">
-                      {{ cita.esTelemedicina ? 'Telemedicina' : 'Presencial' }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-slate-500">Cobertura</dt>
-                    <dd class="mt-1 font-medium text-slate-800">{{ etiquetaCobertura(cita.tipoCobertura) }}</dd>
-                  </div>
-                  <div>
-                    <dt class="text-slate-500">Precio final</dt>
-                    <dd class="mt-1 font-medium text-slate-800">{{ cita.precioFinal }}</dd>
-                  </div>
-                </dl>
-
-                <div class="mt-5 flex flex-wrap gap-3">
-                  @if (cita.esTelemedicina) {
-                    <button type="button" (click)="unirseATeleconsulta(cita)"
-                      [disabled]="!cita.enlaceReunion"
-                      class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300">
-                      Unirse a Teleconsulta
-                    </button>
-                  }
-                  @if (puedeCancelar(cita)) {
-                    <button type="button" (click)="cancelarCita(cita)"
-                      [disabled]="cancelandoCitaId === cita.id"
-                      class="rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60">
-                      {{ cancelandoCitaId === cita.id ? 'Cancelando...' : 'Cancelar Cita' }}
-                    </button>
-                  }
-                </div>
-                @if (erroresCancelacion[cita.id]) {
-                  <p role="alert" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                    {{ erroresCancelacion[cita.id] }}
-                  </p>
-                }
-              </article>
-            }
-          </div>
-        }
-      </section>
-    </main>
-  `
+  imports: [NgClass, ReactiveFormsModule, RouterLink],
+  templateUrl: './mis-citas.component.html'
 })
 export class MisCitasComponent implements OnInit {
   private readonly servicioCitas = inject(ServicioCitas);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly busqueda = new FormControl('', { nonNullable: true });
 
   citas: CitaPaciente[] = [];
   erroresCancelacion: Record<string, string> = {};
@@ -112,8 +26,37 @@ export class MisCitasComponent implements OnInit {
   cancelandoCitaId: string | null = null;
   error: string | null = null;
 
+  get citasFiltradas(): CitaPaciente[] {
+    const termino = this.busqueda.value.trim().toLocaleLowerCase();
+    if (!termino) {
+      return this.citas;
+    }
+
+    return this.citas.filter((cita) =>
+      `${this.nombreMedico(cita)} ${this.etiquetaEstado(cita.estado)} ${cita.estado}`
+        .toLocaleLowerCase()
+        .includes(termino)
+    );
+  }
+
   ngOnInit(): void {
     this.cargarCitas();
+    interval(15_000)
+      .pipe(
+        switchMap(() =>
+          this.servicioCitas.listarMisCitas().pipe(
+            catchError((error: unknown) => {
+              this.error = this.obtenerMensajeError(error, 'No se pudieron actualizar tus citas.');
+              return EMPTY;
+            })
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((citas) => {
+        this.citas = citas;
+        this.error = null;
+      });
   }
 
   cargarCitas(): void {
@@ -158,6 +101,10 @@ export class MisCitasComponent implements OnInit {
 
   puedeCancelar(cita: CitaPaciente): boolean {
     return cita.estado !== 'CANCELADA' && cita.estado !== 'COMPLETADA';
+  }
+
+  nombreMedico(cita: CitaPaciente): string {
+    return cita.nombreMedico || cita.medico?.usuario?.nombreCompleto || 'No disponible';
   }
 
   etiquetaEstado(estado: string): string {

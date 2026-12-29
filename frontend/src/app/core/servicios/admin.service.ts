@@ -4,8 +4,11 @@ import { Observable } from 'rxjs';
 import {
   DatosActualizarMedico,
   DatosActualizarPaciente,
+  DatosCrearEspecialidad,
   DatosCrearMedico,
+  DatosRegistrarHorario,
   EspecialidadAdmin,
+  HorarioMedicoAdmin,
   MedicoAdmin,
   PacienteAdmin,
   RespuestaCrearMedico
@@ -43,6 +46,20 @@ export class ServicioAdmin {
 
   crearMedico(datos: DatosCrearMedico): Observable<RespuestaCrearMedico> {
     return this.http.post<RespuestaCrearMedico>(`${this.urlBaseAdmin}/medicos`, datos);
+  }
+
+  crearEspecialidad(datos: DatosCrearEspecialidad): Observable<EspecialidadAdmin> {
+    return this.http.post<EspecialidadAdmin>(`${this.urlBaseAdmin}/especialidades`, datos);
+  }
+
+  registrarHorario(
+    medicoId: string,
+    datos: DatosRegistrarHorario
+  ): Observable<HorarioMedicoAdmin> {
+    return this.http.post<HorarioMedicoAdmin>(
+      `${this.urlBaseAdmin}/medicos/${encodeURIComponent(medicoId)}/horarios`,
+      datos
+    );
   }
 
   actualizarMedico(

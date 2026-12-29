@@ -14,7 +14,9 @@ describe('PanelAdminComponent', () => {
       'listarMedicos',
       'crearMedico',
       'actualizarMedico',
-      'listarEspecialidades'
+      'listarEspecialidades',
+      'crearEspecialidad',
+      'registrarHorario'
     ]);
     servicioAdmin.listarPacientes.and.returnValue(of([]));
     servicioAdmin.actualizarPaciente.and.returnValue(
@@ -43,6 +45,18 @@ describe('PanelAdminComponent', () => {
     );
     servicioAdmin.listarEspecialidades.and.returnValue(
       of([{ id: 1, nombre: 'Cardiología', tarifaBase: 100 }])
+    );
+    servicioAdmin.crearEspecialidad.and.returnValue(
+      of({ id: 2, nombre: 'Neurología', tarifaBase: 120 })
+    );
+    servicioAdmin.registrarHorario.and.returnValue(
+      of({
+        id: 'horario-1',
+        medicoId: 'medico-1',
+        diaSemana: 1,
+        horaInicio: '09:00',
+        horaFin: '17:00'
+      })
     );
 
     TestBed.configureTestingModule({
@@ -115,5 +129,31 @@ describe('PanelAdminComponent', () => {
     });
     expect(componente.pestanaActiva).toBe('medicos');
     expect(componente.mensajeExito).toBe('Médico registrado exitosamente.');
+  });
+
+  it('crea especialidades y registra horarios para el médico seleccionado', () => {
+    const fixture = TestBed.createComponent(PanelAdminComponent);
+    const componente = fixture.componentInstance;
+    fixture.detectChanges();
+
+    componente.formularioEspecialidad.setValue({ nombre: 'Neurología', tarifaBase: 120 });
+    componente.registrarEspecialidad();
+    expect(servicioAdmin.crearEspecialidad).toHaveBeenCalledWith({
+      nombre: 'Neurología',
+      tarifaBase: 120
+    });
+
+    componente.formularioHorario.setValue({
+      medicoId: 'medico-1',
+      diaSemana: 1,
+      horaInicio: '09:00',
+      horaFin: '17:00'
+    });
+    componente.registrarHorario();
+    expect(servicioAdmin.registrarHorario).toHaveBeenCalledWith('medico-1', {
+      diaSemana: 1,
+      horaInicio: '09:00',
+      horaFin: '17:00'
+    });
   });
 });
