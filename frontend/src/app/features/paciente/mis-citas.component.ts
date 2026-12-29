@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { NgClass } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -8,10 +8,18 @@ import { EMPTY, catchError, interval, switchMap } from 'rxjs';
 import { CitaPaciente } from '../../core/modelos/citas.model';
 import { ServicioCitas } from '../../core/servicios/citas.service';
 
+function obtenerFechaLocal(): string {
+  const fecha = new Date();
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
 @Component({
   selector: 'app-mis-citas',
   standalone: true,
-  imports: [NgClass, ReactiveFormsModule, RouterLink],
+  imports: [NgClass, NgTemplateOutlet, ReactiveFormsModule, RouterLink],
   templateUrl: './mis-citas.component.html'
 })
 export class MisCitasComponent implements OnInit {
@@ -19,6 +27,7 @@ export class MisCitasComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly busqueda = new FormControl('', { nonNullable: true });
+  readonly fechaHoy = obtenerFechaLocal();
 
   citas: CitaPaciente[] = [];
   erroresCancelacion: Record<string, string> = {};
@@ -37,6 +46,31 @@ export class MisCitasComponent implements OnInit {
         .toLocaleLowerCase()
         .includes(termino)
     );
+  }
+
+  get citasProximas(): CitaPaciente[] {
+    return this.citasFiltradas
+      .filter((cita) =>
+        (cita.estado === 'CONFIRMADA' || cita.estado === 'PENDIENTE') &&
+        cita.fechaCita >= this.fechaHoy
+      )
+      .sort((primera, segunda) =>
+        primera.fechaCita.localeCompare(segunda.fechaCita) ||
+        primera.horaInicio.localeCompare(segunda.horaInicio)
+      );
+  }
+
+  get citasHistorial(): CitaPaciente[] {
+    return this.citasFiltradas
+      .filter((cita) =>
+        cita.fechaCita < this.fechaHoy ||
+        cita.estado === 'COMPLETADA' ||
+        cita.estado === 'CANCELADA'
+      )
+      .sort((primera, segunda) =>
+        segunda.fechaCita.localeCompare(primera.fechaCita) ||
+        segunda.horaInicio.localeCompare(primera.horaInicio)
+      );
   }
 
   ngOnInit(): void {

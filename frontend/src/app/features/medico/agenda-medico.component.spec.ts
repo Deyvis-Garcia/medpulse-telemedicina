@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { CitaDetallada } from '../../core/modelos/citas.model';
 import { ServicioCitas } from '../../core/servicios/citas.service';
 import { AgendaMedicoComponent } from './agenda-medico.component';
@@ -72,10 +73,18 @@ describe('AgendaMedicoComponent', () => {
   });
 
   it('carga la agenda con citas futuras y pasadas agrupadas por fecha', () => {
-    const citas = [
+    const citas: CitaDetallada[] = [
       crearCita('pasada', 'Ana Pasada', fechaConDesplazamiento(-1)),
       crearCita('futura', 'Luis Futuro', fechaConDesplazamiento(2)),
-      crearCita('hoy', 'Sara Hoy', fechaConDesplazamiento(0), '08:00:00')
+      crearCita('hoy', 'Sara Hoy', fechaConDesplazamiento(0), '08:00:00'),
+      {
+        ...crearCita('cancelada', 'María Cancelada', fechaConDesplazamiento(3)),
+        estado: 'CANCELADA'
+      },
+      {
+        ...crearCita('completada', 'Pablo Completado', fechaConDesplazamiento(1)),
+        estado: 'COMPLETADA'
+      }
     ];
     const servicioCitas = crearServicioCitas();
     servicioCitas.listarAgendaMedico.and.returnValue(of(citas));
@@ -84,12 +93,18 @@ describe('AgendaMedicoComponent', () => {
     fixture.detectChanges();
     const componente = fixture.componentInstance;
 
-    expect(servicioCitas.listarAgendaMedico).toHaveBeenCalled();
+    expect(servicioCitas.listarAgendaMedico).toHaveBeenCalledWith(
+      componente.fechaHoy
+    );
     expect(componente.fechaDesde.value).toBe(componente.fechaHoy);
     expect(componente.citasProximas.map((cita) => cita.id)).toEqual(['hoy', 'futura']);
-    expect(componente.citasPasadas.map((cita) => cita.id)).toEqual(['pasada']);
+    expect(componente.citasHistorial.map((cita) => cita.id)).toEqual([
+      'cancelada',
+      'completada',
+      'pasada'
+    ]);
     expect(fixture.nativeElement.textContent).toContain('Sara Hoy');
-    expect(fixture.nativeElement.textContent).toContain('Citas Pasadas');
+    expect(fixture.nativeElement.textContent).toContain('Historial (Pasadas, Completadas o Canceladas)');
   });
 
   it('filtra citas por nombre del paciente', () => {
@@ -105,6 +120,35 @@ describe('AgendaMedicoComponent', () => {
     componente.busquedaPaciente.setValue('garcía');
 
     expect(componente.citasProximas.map((cita) => cita.id)).toEqual(['cita-2']);
+  });
+
+  it('muestra un estado vacío cuando el backend responde sin citas', () => {
+    const servicioCitas = crearServicioCitas();
+    TestBed.overrideProvider(ServicioCitas, { useValue: servicioCitas });
+    const fixture = TestBed.createComponent(AgendaMedicoComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('No tienes citas agendadas.');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('muestra y registra errores HTTP reales al cargar la agenda', () => {
+    const errorHttp = new HttpErrorResponse({
+      status: 500,
+      error: { mensaje: 'No se pudo consultar la agenda.' }
+    });
+    const servicioCitas = crearServicioCitas();
+    servicioCitas.listarAgendaMedico.and.returnValue(
+      throwError(() => errorHttp)
+    );
+    TestBed.overrideProvider(ServicioCitas, { useValue: servicioCitas });
+    const errorConsola = spyOn(console, 'error');
+    const fixture = TestBed.createComponent(AgendaMedicoComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorAgenda).toBe('No se pudo consultar la agenda.');
+    expect(fixture.nativeElement.textContent).toContain('No se pudo consultar la agenda.');
+    expect(errorConsola).toHaveBeenCalledWith('Error al cargar la agenda médica:', errorHttp);
   });
 
   it('completa la consulta usando el ID de la cita elegida', () => {

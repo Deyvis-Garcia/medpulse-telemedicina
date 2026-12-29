@@ -47,11 +47,15 @@ export interface DatosCrearEspecialidad {
   tarifaBase: number;
 }
 
+export type DatosActualizarEspecialidad = DatosCrearEspecialidad;
+
 export interface DatosRegistrarHorario {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
 }
+
+export type DatosActualizarHorario = DatosRegistrarHorario;
 
 export interface HorarioMedicoAdmin extends DatosRegistrarHorario {
   id: string;

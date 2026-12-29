@@ -6,6 +6,15 @@ import { CitaPaciente } from '../../core/modelos/citas.model';
 import { ServicioCitas } from '../../core/servicios/citas.service';
 import { MisCitasComponent } from './mis-citas.component';
 
+function fechaConDesplazamiento(fechaBase: string, dias: number): string {
+  const [anio, mes, dia] = fechaBase.split('-').map(Number);
+  const fecha = new Date(anio, mes - 1, dia + dias);
+  const anioFinal = fecha.getFullYear();
+  const mesFinal = String(fecha.getMonth() + 1).padStart(2, '0');
+  const diaFinal = String(fecha.getDate()).padStart(2, '0');
+  return `${anioFinal}-${mesFinal}-${diaFinal}`;
+}
+
 describe('MisCitasComponent', () => {
   const cita: CitaPaciente = {
     id: 'cita-1',
@@ -74,6 +83,42 @@ describe('MisCitasComponent', () => {
     expect(componente.citasFiltradas).toEqual([]);
     componente.busqueda.setValue('confirmada');
     expect(componente.citasFiltradas).toEqual([cita]);
+  });
+
+  it('separa próximas activas ordenadas e historial cancelado o completado', () => {
+    const servicioCitas = crearServicioCitas();
+    servicioCitas.listarMisCitas.and.returnValue(of([]));
+    TestBed.overrideProvider(ServicioCitas, { useValue: servicioCitas });
+    const componente = TestBed.createComponent(MisCitasComponent).componentInstance;
+    componente.citas = [
+      { ...cita, id: 'mañana', fechaCita: fechaConDesplazamiento(componente.fechaHoy, 1) },
+      { ...cita, id: 'hoy-tarde', fechaCita: componente.fechaHoy, horaInicio: '15:00:00' },
+      { ...cita, id: 'hoy-temprano', fechaCita: componente.fechaHoy, horaInicio: '08:00:00' },
+      {
+        ...cita,
+        id: 'cancelada-futura',
+        fechaCita: fechaConDesplazamiento(componente.fechaHoy, 2),
+        estado: 'CANCELADA'
+      },
+      {
+        ...cita,
+        id: 'completada-futura',
+        fechaCita: fechaConDesplazamiento(componente.fechaHoy, 3),
+        estado: 'COMPLETADA'
+      },
+      { ...cita, id: 'pasada', fechaCita: fechaConDesplazamiento(componente.fechaHoy, -1) }
+    ];
+
+    expect(componente.citasProximas.map((citaActual) => citaActual.id)).toEqual([
+      'hoy-temprano',
+      'hoy-tarde',
+      'mañana'
+    ]);
+    expect(componente.citasHistorial.map((citaActual) => citaActual.id)).toEqual([
+      'completada-futura',
+      'cancelada-futura',
+      'pasada'
+    ]);
   });
 
   it('muestra diagnóstico y receta de la cita completada directamente en la tarjeta', () => {

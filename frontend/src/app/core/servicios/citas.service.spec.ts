@@ -25,7 +25,9 @@ describe('ServicioCitas', () => {
 
   it('filtra médicos y solicita bloques de disponibilidad para la fecha elegida', () => {
     servicio.listarEspecialidades().subscribe();
-    controladorHttp.expectOne(`${urlMedicos}/especialidades`).flush([]);
+    const solicitudEspecialidades = controladorHttp.expectOne(`${urlMedicos}/especialidades`);
+    expect(solicitudEspecialidades.request.withCredentials).toBeTrue();
+    solicitudEspecialidades.flush([]);
 
     servicio.listarMedicos(3).subscribe();
     const solicitudMedicos = controladorHttp.expectOne(
@@ -33,6 +35,7 @@ describe('ServicioCitas', () => {
         peticion.url === urlMedicos && peticion.params.get('especialidadId') === '3'
     );
     expect(solicitudMedicos.request.method).toBe('GET');
+    expect(solicitudMedicos.request.withCredentials).toBeTrue();
     solicitudMedicos.flush([]);
 
     servicio.obtenerDisponibilidad('medico-1', '2026-12-24').subscribe();
@@ -41,6 +44,7 @@ describe('ServicioCitas', () => {
         peticion.url === `${urlMedicos}/medico-1/disponibilidad` &&
         peticion.params.get('fecha') === '2026-12-24'
     );
+    expect(solicitudDisponibilidad.request.withCredentials).toBeTrue();
     solicitudDisponibilidad.flush([]);
   });
 
@@ -69,6 +73,7 @@ describe('ServicioCitas', () => {
 
     const peticion = controladorHttp.expectOne(urlCitas);
     expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.withCredentials).toBeTrue();
     expect(peticion.request.body).toEqual(solicitud);
     peticion.flush(respuesta);
   });
@@ -77,6 +82,7 @@ describe('ServicioCitas', () => {
     servicio.listarMisCitas().subscribe();
     const solicitudListado = controladorHttp.expectOne(`${urlConsultas}/mis-citas`);
     expect(solicitudListado.request.method).toBe('GET');
+    expect(solicitudListado.request.withCredentials).toBeTrue();
     solicitudListado.flush([]);
 
     servicio.cancelarCita('cita-1').subscribe();
@@ -84,6 +90,7 @@ describe('ServicioCitas', () => {
       `${urlConsultas}/cita-1/cancelar`
     );
     expect(solicitudCancelacion.request.method).toBe('PATCH');
+    expect(solicitudCancelacion.request.withCredentials).toBeTrue();
     solicitudCancelacion.flush({ mensaje: 'Cita cancelada correctamente.' });
   });
 
@@ -91,11 +98,13 @@ describe('ServicioCitas', () => {
     servicio.listarAgendaMedico().subscribe();
     const solicitudAgenda = controladorHttp.expectOne(`${urlConsultas}/agenda-medico`);
     expect(solicitudAgenda.request.method).toBe('GET');
+    expect(solicitudAgenda.request.withCredentials).toBeTrue();
     solicitudAgenda.flush([]);
 
     servicio.obtenerNotaMedica('cita-2').subscribe();
     const solicitudNota = controladorHttp.expectOne(`${urlConsultas}/cita-2/nota`);
     expect(solicitudNota.request.method).toBe('GET');
+    expect(solicitudNota.request.withCredentials).toBeTrue();
     solicitudNota.flush({
       id: 'nota-1',
       citaId: 'cita-2',
@@ -115,6 +124,7 @@ describe('ServicioCitas', () => {
 
     const solicitud = controladorHttp.expectOne(`${urlConsultas}/cita-2/completar`);
     expect(solicitud.request.method).toBe('POST');
+    expect(solicitud.request.withCredentials).toBeTrue();
     expect(solicitud.request.body).toEqual(datos);
     solicitud.flush({
       id: 'nota-1',
@@ -132,6 +142,7 @@ describe('ServicioCitas', () => {
         peticion.params.get('desdeFecha') === '2026-12-25'
     );
     expect(solicitudAgenda.request.method).toBe('GET');
+    expect(solicitudAgenda.request.withCredentials).toBeTrue();
     solicitudAgenda.flush([]);
 
     servicio.iniciarTeleconsulta('cita-3').subscribe();
@@ -139,9 +150,24 @@ describe('ServicioCitas', () => {
       `${urlConsultas}/cita-3/iniciar-teleconsulta`
     );
     expect(solicitudInicio.request.method).toBe('PATCH');
+    expect(solicitudInicio.request.withCredentials).toBeTrue();
     solicitudInicio.flush({
       enlaceReunion: 'https://ejemplo.test/reunion',
       mensaje: 'Teleconsulta iniciada correctamente.'
     });
+  });
+
+  it('omite desdeFecha vacío o inválido al consultar la agenda', () => {
+    for (const fecha of ['', '2026-2-3', '2026-02-30']) {
+      servicio.listarAgendaMedico(fecha).subscribe();
+      const solicitud = controladorHttp.expectOne(`${urlConsultas}/agenda-medico`);
+      expect(solicitud.request.params.has('desdeFecha')).toBeFalse();
+      solicitud.flush([]);
+    }
+
+    servicio.listarAgendaMedico(undefined).subscribe();
+    const solicitudSinFecha = controladorHttp.expectOne(`${urlConsultas}/agenda-medico`);
+    expect(solicitudSinFecha.request.params.has('desdeFecha')).toBeFalse();
+    solicitudSinFecha.flush([]);
   });
 });

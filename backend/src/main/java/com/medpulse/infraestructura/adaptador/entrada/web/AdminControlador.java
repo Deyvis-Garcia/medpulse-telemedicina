@@ -44,7 +44,11 @@ public class AdminControlador {
 
     public record SolicitudCrearMedico(String nombreCompleto, String correo, String contrasenaTemporal, Integer especialidadId, String numeroColegiatura) {}
     public record SolicitudCrearEspecialidad(String nombre, BigDecimal tarifaBase) {}
+    public record SolicitudActualizarEspecialidad(String nombre, BigDecimal tarifaBase) {}
     public record SolicitudRegistrarHorario(int diaSemana, LocalTime horaInicio, LocalTime horaFin) {}
+    public record SolicitudActualizarHorario(int diaSemana, LocalTime horaInicio, LocalTime horaFin) {}
+    public record ResumenEspecialidadDto(Integer id, String nombre, BigDecimal tarifaBase) {}
+    public record ResumenHorarioDto(UUID id, UUID medicoId, int diaSemana, LocalTime horaInicio, LocalTime horaFin) {}
     public record ResumenPacienteDto(UUID id, String nombreCompleto, String correo, boolean activo) {}
     public record SolicitudActualizarPaciente(String nombreCompleto, String correo, Boolean activo) {}
     public record ResumenMedicoAdminDto(UUID medicoId, UUID usuarioId, String nombreCompleto, String correo, Integer especialidadId, String especialidadNombre, String numeroColegiatura, boolean activo) {}
@@ -91,6 +95,45 @@ public class AdminControlador {
         return ResponseEntity.status(HttpStatus.CREATED).body(especialidadRepo.save(especialidad));
     }
 
+    @GetMapping("/especialidades")
+    public ResponseEntity<List<ResumenEspecialidadDto>> listarEspecialidades() {
+        List<ResumenEspecialidadDto> especialidades = especialidadRepo.findAll().stream()
+                .map(especialidad -> new ResumenEspecialidadDto(
+                        especialidad.getId(),
+                        especialidad.getNombre(),
+                        especialidad.getTarifaBase()))
+                .toList();
+        return ResponseEntity.ok(especialidades);
+    }
+
+    @PutMapping("/especialidades/{especialidadId}")
+    @Transactional
+    public ResponseEntity<ResumenEspecialidadDto> actualizarEspecialidad(
+            @PathVariable Integer especialidadId,
+            @RequestBody SolicitudActualizarEspecialidad solicitud) {
+        EspecialidadEntidadJpa especialidad = especialidadRepo.findById(especialidadId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Especialidad no encontrada."));
+        especialidad.setNombre(solicitud.nombre());
+        especialidad.setTarifaBase(solicitud.tarifaBase());
+        especialidad = especialidadRepo.save(especialidad);
+        return ResponseEntity.ok(new ResumenEspecialidadDto(
+                especialidad.getId(),
+                especialidad.getNombre(),
+                especialidad.getTarifaBase()));
+    }
+
+    @DeleteMapping("/especialidades/{especialidadId}")
+    @Transactional
+    public ResponseEntity<Void> eliminarEspecialidad(@PathVariable Integer especialidadId) {
+        EspecialidadEntidadJpa especialidad = especialidadRepo.findById(especialidadId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Especialidad no encontrada."));
+        if (medicoRepo.existsByEspecialidad_Id(especialidadId)) {
+            throw new ReglaNegocioExcepcion("No se puede eliminar una especialidad con médicos asignados.");
+        }
+        especialidadRepo.delete(especialidad);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/medicos/{medicoId}/horarios")
     public ResponseEntity<HorarioMedicoEntidadJpa> registrarHorario(
             @PathVariable UUID medicoId,
@@ -110,6 +153,44 @@ public class AdminControlador {
         horario.setHoraInicio(solicitud.horaInicio());
         horario.setHoraFin(solicitud.horaFin());
         return ResponseEntity.status(HttpStatus.CREATED).body(horarioRepo.save(horario));
+    }
+
+    @GetMapping("/medicos/{medicoId}/horarios")
+    public ResponseEntity<List<ResumenHorarioDto>> listarHorariosMedico(@PathVariable UUID medicoId) {
+        medicoRepo.findById(medicoId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Médico no encontrado."));
+        List<ResumenHorarioDto> horarios = horarioRepo
+                .findByMedicoIdOrderByDiaSemanaAscHoraInicioAsc(medicoId).stream()
+                .map(this::resumirHorario)
+                .toList();
+        return ResponseEntity.ok(horarios);
+    }
+
+    @PutMapping("/horarios/{horarioId}")
+    @Transactional
+    public ResponseEntity<ResumenHorarioDto> actualizarHorario(
+            @PathVariable UUID horarioId,
+            @RequestBody SolicitudActualizarHorario solicitud) {
+        if (solicitud.diaSemana() < 1 || solicitud.diaSemana() > 7
+                || solicitud.horaInicio() == null || solicitud.horaFin() == null
+                || !solicitud.horaInicio().isBefore(solicitud.horaFin())) {
+            throw new ReglaNegocioExcepcion("El horario semanal especificado no es válido.");
+        }
+        HorarioMedicoEntidadJpa horario = horarioRepo.findById(horarioId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Horario no encontrado."));
+        horario.setDiaSemana(solicitud.diaSemana());
+        horario.setHoraInicio(solicitud.horaInicio());
+        horario.setHoraFin(solicitud.horaFin());
+        return ResponseEntity.ok(resumirHorario(horarioRepo.save(horario)));
+    }
+
+    @DeleteMapping("/horarios/{horarioId}")
+    @Transactional
+    public ResponseEntity<Void> eliminarHorario(@PathVariable UUID horarioId) {
+        HorarioMedicoEntidadJpa horario = horarioRepo.findById(horarioId)
+                .orElseThrow(() -> new ReglaNegocioExcepcion("Horario no encontrado."));
+        horarioRepo.delete(horario);
+        return ResponseEntity.noContent().build();
     }
 
     // --- GESTIÓN DE PACIENTES (CLIENTES) ---
@@ -195,5 +276,14 @@ public class AdminControlador {
         if (nombreCompleto != null) usuario.setNombreCompleto(nombreCompleto);
         if (activo != null) usuario.setActivo(activo);
         usuarioRepo.save(usuario);
+    }
+
+    private ResumenHorarioDto resumirHorario(HorarioMedicoEntidadJpa horario) {
+        return new ResumenHorarioDto(
+                horario.getId(),
+                horario.getMedicoId(),
+                horario.getDiaSemana(),
+                horario.getHoraInicio(),
+                horario.getHoraFin());
     }
 }

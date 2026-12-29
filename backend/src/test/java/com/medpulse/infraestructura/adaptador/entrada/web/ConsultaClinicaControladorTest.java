@@ -220,6 +220,33 @@ class ConsultaClinicaControladorTest {
     }
 
     @Test
+    void agendaSinFechaDevuelveListaVaciaYBuscaElMedicoPorUsuarioAutenticado() {
+        UUID usuarioId = UUID.randomUUID();
+        UUID medicoId = UUID.randomUUID();
+        MedicoEntidadJpa medico = new MedicoEntidadJpa();
+        medico.setId(medicoId);
+        SpringDataMedicoRepositorio medicoRepo = mock(SpringDataMedicoRepositorio.class);
+        SpringDataCitaRepositorio citaRepo = mock(SpringDataCitaRepositorio.class);
+        when(medicoRepo.findByUsuarioId(usuarioId)).thenReturn(Optional.of(medico));
+        when(citaRepo.findByMedicoIdOrderByFechaCitaAscHoraInicioAsc(medicoId))
+                .thenReturn(List.of());
+        ConsultaClinicaControlador controlador = new ConsultaClinicaControlador(
+                citaRepo,
+                mock(CitaRepositorioPuerto.class),
+                mock(SpringDataNotaMedicaRepositorio.class),
+                medicoRepo,
+                mock(SpringDataUsuarioRepositorio.class));
+
+        var respuesta = controlador.obtenerAgendaMedico(
+                autenticacion(usuarioId, "ROLE_MEDICO"), null);
+
+        assertEquals(200, respuesta.getStatusCode().value());
+        assertTrue(respuesta.getBody().isEmpty());
+        verify(medicoRepo).findByUsuarioId(usuarioId);
+        verify(citaRepo).findByMedicoIdOrderByFechaCitaAscHoraInicioAsc(medicoId);
+    }
+
+    @Test
     void misCitasDevuelveLosNombresYCamposOpcionalesDeLaNota() {
         UUID usuarioId = UUID.randomUUID();
         UUID medicoId = UUID.randomUUID();

@@ -6,6 +6,7 @@ import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.Especi
 import com.medpulse.infraestructura.adaptador.salida.persistencia.entidad.HorarioMedicoEntidadJpa;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -52,15 +53,30 @@ public class MedicoControlador {
         return ResponseEntity.ok(medicos);
     }
     @GetMapping("/{medicoId}/disponibilidad")
-    public ResponseEntity<List<BloqueoHorarioDto>> obtenerDisponibilidad(@PathVariable UUID medicoId, @RequestParam LocalDate fecha) {
+    public ResponseEntity<List<BloqueoHorarioDto>> obtenerDisponibilidad(
+            @PathVariable UUID medicoId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
         int diaSemana = fecha.getDayOfWeek().getValue();
         List<HorarioMedicoEntidadJpa> turnos = horarioRepo.findByMedicoIdAndDiaSemana(medicoId, diaSemana);
+        System.out.println("Disponibilidad - medicoId: " + medicoId
+                + ", fecha: " + fecha
+                + ", diaSemana: " + diaSemana
+                + ", turnos: " + turnos.size());
 
         Set<LocalTime> horasOcupadas = citaRepo.findByMedicoIdAndFechaCitaAndEstadoNot(medicoId, fecha, EstadoCita.CANCELADA).stream().map(CitaMedicaEntidadJpa::getHoraInicio).collect(Collectors.toSet());
         List<BloqueoHorarioDto> bloques = new ArrayList<>();
         for (HorarioMedicoEntidadJpa turno : turnos) {
-            LocalTime cursor = turno.getHoraInicio();
-            while(cursor.plusMinutes(30).compareTo(turno.getHoraFin()) <= 0){
+            LocalTime horaInicio = turno.getHoraInicio();
+            LocalTime horaFin = turno.getHoraFin();
+            if (turno.getDiaSemana() != diaSemana
+                    || horaInicio == null
+                    || horaFin == null
+                    || !horaInicio.isBefore(horaFin)) {
+                continue;
+            }
+
+            LocalTime cursor = horaInicio;
+            while (cursor.plusMinutes(30).compareTo(horaFin) <= 0) {
                 String claveRedis = String.format("bloqueo_horario:%s:%s:%s", medicoId, fecha, cursor);
                 boolean bloqueoEnRedis = Boolean.TRUE.equals(redisTemplate.hasKey(claveRedis));
                 boolean libre = !horasOcupadas.contains(cursor) && !bloqueoEnRedis;

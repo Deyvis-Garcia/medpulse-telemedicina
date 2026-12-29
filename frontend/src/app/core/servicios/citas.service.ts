@@ -25,7 +25,9 @@ export class ServicioCitas {
   private readonly urlBaseConsultas = 'http://localhost:8080/api/v1/consultas';
 
   listarEspecialidades(): Observable<EspecialidadCita[]> {
-    return this.http.get<EspecialidadCita[]>(`${this.urlBaseMedicos}/especialidades`);
+    return this.http.get<EspecialidadCita[]>(`${this.urlBaseMedicos}/especialidades`, {
+      withCredentials: true
+    });
   }
 
   listarMedicos(especialidadId?: number): Observable<MedicoCita[]> {
@@ -34,48 +36,60 @@ export class ServicioCitas {
         ? new HttpParams()
         : new HttpParams().set('especialidadId', especialidadId);
 
-    return this.http.get<MedicoCita[]>(this.urlBaseMedicos, { params });
+    return this.http.get<MedicoCita[]>(this.urlBaseMedicos, {
+      params,
+      withCredentials: true
+    });
   }
 
   obtenerDisponibilidad(medicoId: string, fecha: string): Observable<BloqueHorario[]> {
     return this.http.get<BloqueHorario[]>(
       `${this.urlBaseMedicos}/${encodeURIComponent(medicoId)}/disponibilidad`,
-      { params: new HttpParams().set('fecha', fecha) }
+      { params: new HttpParams().set('fecha', fecha), withCredentials: true }
     );
   }
 
   reservarCita(datos: SolicitudReservaCita): Observable<RespuestaCita> {
-    return this.http.post<RespuestaCita>(this.urlBaseCitas, datos);
+    return this.http.post<RespuestaCita>(this.urlBaseCitas, datos, { withCredentials: true });
   }
 
   listarMisCitas(): Observable<CitaPaciente[]> {
-    return this.http.get<CitaPaciente[]>(`${this.urlBaseConsultas}/mis-citas`);
+    return this.http.get<CitaPaciente[]>(`${this.urlBaseConsultas}/mis-citas`, {
+      withCredentials: true
+    });
   }
 
   listarAgendaMedico(desdeFecha?: string): Observable<CitaDetallada[]> {
-    const opciones = desdeFecha
-      ? { params: new HttpParams().set('desdeFecha', desdeFecha) }
-      : {};
-    return this.http.get<CitaDetallada[]>(`${this.urlBaseConsultas}/agenda-medico`, opciones);
+    const params =
+      desdeFecha && this.esFechaIsoValida(desdeFecha)
+        ? new HttpParams().set('desdeFecha', desdeFecha)
+        : new HttpParams();
+    return this.http.get<CitaDetallada[]>(`${this.urlBaseConsultas}/agenda-medico`, {
+      params,
+      withCredentials: true
+    });
   }
 
   iniciarTeleconsulta(citaId: string): Observable<RespuestaInicioTeleconsulta> {
     return this.http.patch<RespuestaInicioTeleconsulta>(
       `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/iniciar-teleconsulta`,
-      {}
+      {},
+      { withCredentials: true }
     );
   }
 
   obtenerNotaMedica(citaId: string): Observable<RespuestaNotaMedica> {
     return this.http.get<RespuestaNotaMedica>(
-      `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/nota`
+      `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/nota`,
+      { withCredentials: true }
     );
   }
 
   cancelarCita(citaId: string): Observable<RespuestaMensaje> {
     return this.http.patch<RespuestaMensaje>(
       `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/cancelar`,
-      {}
+      {},
+      { withCredentials: true }
     );
   }
 
@@ -85,7 +99,23 @@ export class ServicioCitas {
   ): Observable<RespuestaNotaMedica> {
     return this.http.post<RespuestaNotaMedica>(
       `${this.urlBaseConsultas}/${encodeURIComponent(citaId)}/completar`,
-      datos
+      datos,
+      { withCredentials: true }
     );
+  }
+
+  private esFechaIsoValida(fecha: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      return false;
+    }
+
+    const [anio, mes, dia] = fecha.split('-').map(Number);
+    if (mes < 1 || mes > 12) {
+      return false;
+    }
+
+    const bisiesto = anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0);
+    const diasPorMes = [31, bisiesto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return dia >= 1 && dia <= diasPorMes[mes - 1];
   }
 }

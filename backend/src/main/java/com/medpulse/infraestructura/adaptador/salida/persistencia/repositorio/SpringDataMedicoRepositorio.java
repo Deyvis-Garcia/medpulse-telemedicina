@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface SpringDataMedicoRepositorio extends JpaRepository<MedicoEntidadJpa, UUID> {
     List<MedicoEntidadJpa> findByUsuarioNombreCompletoContainingIgnoreCase(String nombre);
     Optional<MedicoEntidadJpa> findByUsuarioId(UUID usuarioId);
+    boolean existsByEspecialidad_Id(Integer especialidadId);
 }

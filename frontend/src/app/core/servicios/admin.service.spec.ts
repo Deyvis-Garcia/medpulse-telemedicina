@@ -64,7 +64,7 @@ describe('ServicioAdmin', () => {
     solicitudMedico.flush({ medicoId: 'medico-1', ...datos });
   });
 
-  it('crea médicos con POST y obtiene especialidades del endpoint público de médicos', () => {
+  it('crea médicos con POST y lista especialidades del endpoint de administración', () => {
     const datos = {
       nombreCompleto: 'Luis Pérez',
       correo: 'luis@medpulse.com',
@@ -86,13 +86,13 @@ describe('ServicioAdmin', () => {
 
     servicio.listarEspecialidades().subscribe();
     const solicitudEspecialidades = controladorHttp.expectOne(
-      'http://localhost:8080/api/v1/medicos/especialidades'
+      `${urlAdmin}/especialidades`
     );
     expect(solicitudEspecialidades.request.method).toBe('GET');
     solicitudEspecialidades.flush([]);
   });
 
-  it('crea especialidades y registra horarios semanales para médicos', () => {
+  it('completa el CRUD de especialidades y horarios semanales', () => {
     const especialidad = { nombre: 'Neurología', tarifaBase: 120 };
     servicio.crearEspecialidad(especialidad).subscribe();
     const solicitudEspecialidad = controladorHttp.expectOne(`${urlAdmin}/especialidades`);
@@ -100,13 +100,50 @@ describe('ServicioAdmin', () => {
     expect(solicitudEspecialidad.request.body).toEqual(especialidad);
     solicitudEspecialidad.flush({ id: 3, ...especialidad });
 
+    servicio.actualizarEspecialidad(3, especialidad).subscribe();
+    const solicitudActualizarEspecialidad = controladorHttp.expectOne(
+      `${urlAdmin}/especialidades/3`
+    );
+    expect(solicitudActualizarEspecialidad.request.method).toBe('PUT');
+    expect(solicitudActualizarEspecialidad.request.body).toEqual(especialidad);
+    solicitudActualizarEspecialidad.flush({ id: 3, ...especialidad });
+
+    servicio.eliminarEspecialidad(3).subscribe();
+    const solicitudEliminarEspecialidad = controladorHttp.expectOne(
+      `${urlAdmin}/especialidades/3`
+    );
+    expect(solicitudEliminarEspecialidad.request.method).toBe('DELETE');
+    solicitudEliminarEspecialidad.flush(null);
+
     const horario = { diaSemana: 1, horaInicio: '09:00', horaFin: '17:00' };
-    servicio.registrarHorario('medico-1', horario).subscribe();
-    const solicitudHorario = controladorHttp.expectOne(
+    servicio.crearHorarioMedico('medico-1', horario).subscribe();
+    const solicitudCrearHorario = controladorHttp.expectOne(
       `${urlAdmin}/medicos/medico-1/horarios`
     );
-    expect(solicitudHorario.request.method).toBe('POST');
-    expect(solicitudHorario.request.body).toEqual(horario);
-    solicitudHorario.flush({ id: 'horario-1', medicoId: 'medico-1', ...horario });
+    expect(solicitudCrearHorario.request.method).toBe('POST');
+    expect(solicitudCrearHorario.request.body).toEqual(horario);
+    solicitudCrearHorario.flush({ id: 'horario-1', medicoId: 'medico-1', ...horario });
+
+    servicio.listarHorariosMedico('medico-1').subscribe();
+    const solicitudListarHorarios = controladorHttp.expectOne(
+      `${urlAdmin}/medicos/medico-1/horarios`
+    );
+    expect(solicitudListarHorarios.request.method).toBe('GET');
+    solicitudListarHorarios.flush([]);
+
+    servicio.actualizarHorario('horario-1', horario).subscribe();
+    const solicitudActualizarHorario = controladorHttp.expectOne(
+      `${urlAdmin}/horarios/horario-1`
+    );
+    expect(solicitudActualizarHorario.request.method).toBe('PUT');
+    expect(solicitudActualizarHorario.request.body).toEqual(horario);
+    solicitudActualizarHorario.flush({ id: 'horario-1', medicoId: 'medico-1', ...horario });
+
+    servicio.eliminarHorario('horario-1').subscribe();
+    const solicitudEliminarHorario = controladorHttp.expectOne(
+      `${urlAdmin}/horarios/horario-1`
+    );
+    expect(solicitudEliminarHorario.request.method).toBe('DELETE');
+    solicitudEliminarHorario.flush(null);
   });
 });

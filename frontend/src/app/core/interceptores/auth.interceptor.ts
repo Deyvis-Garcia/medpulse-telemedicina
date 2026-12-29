@@ -11,22 +11,25 @@ const RUTAS_SIN_AUTENTICACION = [
   '/autenticacion/olvide-contrasena',
   '/autenticacion/restablecer-contrasena'
 ];
+const URL_ORIGEN_API = 'http://localhost:8080';
 
 let refrescoEnCurso$: Observable<RespuestaAutenticacion> | null = null;
 
 export const authInterceptor: HttpInterceptorFn = (solicitud, siguiente) => {
   const servicioAutenticacion = inject(ServicioAutenticacion);
   const router = inject(Router);
-  const ruta = new URL(solicitud.url, 'http://localhost').pathname;
-  const esApi = ruta.includes('/api/v1/');
+  const urlSolicitud = new URL(solicitud.url, URL_ORIGEN_API);
+  const ruta = urlSolicitud.pathname;
+  const esApi = urlSolicitud.origin === URL_ORIGEN_API &&
+    (ruta === '/api/v1' || ruta.startsWith('/api/v1/'));
+  const solicitudAutorizada = esApi
+    ? solicitud.clone({ withCredentials: true })
+    : solicitud;
   const estaExenta = RUTAS_SIN_AUTENTICACION.some((rutaExenta) => ruta.endsWith(rutaExenta));
   const esRutaRefresco = ruta.endsWith('/autenticacion/refrescar');
   const esRutaSesion = ruta.endsWith('/autenticacion/me');
   const requiereAutenticacion = esApi && !estaExenta;
   const puedeRefrescar = requiereAutenticacion && !esRutaRefresco && !esRutaSesion;
-  const solicitudAutorizada = esApi
-    ? solicitud.clone({ withCredentials: true })
-    : solicitud;
 
   return siguiente(solicitudAutorizada).pipe(
     catchError((error: unknown) => {

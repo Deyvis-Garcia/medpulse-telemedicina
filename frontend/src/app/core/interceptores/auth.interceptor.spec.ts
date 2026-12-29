@@ -42,6 +42,15 @@ describe('authInterceptor', () => {
     expect(solicitudApi.request.headers.has('Authorization')).toBeFalse();
     solicitudApi.flush({});
 
+    TestBed.inject(HttpClient)
+      .get(`${urlApi}/medicos/medico-1/disponibilidad?fecha=2026-12-24`)
+      .subscribe();
+    const solicitudDisponibilidad = controladorHttp.expectOne(
+      `${urlApi}/medicos/medico-1/disponibilidad?fecha=2026-12-24`
+    );
+    expect(solicitudDisponibilidad.request.withCredentials).toBeTrue();
+    solicitudDisponibilidad.flush([]);
+
     TestBed.inject(HttpClient).post(`${urlApi}/autenticacion/login`, {})
       .subscribe({ error: (error: unknown) => (falloLogin = error) });
     const solicitudLogin = controladorHttp.expectOne(`${urlApi}/autenticacion/login`);
@@ -50,6 +59,17 @@ describe('authInterceptor', () => {
     solicitudLogin.flush({}, { status: 401, statusText: 'Unauthorized' });
 
     expect(falloLogin).toBeTruthy();
+  });
+
+  it('adjunta cookies en rutas API relativas', () => {
+    const http = TestBed.inject(HttpClient);
+
+    http.get('/api/v1/medicos/medico-1/disponibilidad?fecha=2026-12-24').subscribe();
+    const solicitudApiRelativa = controladorHttp.expectOne(
+      '/api/v1/medicos/medico-1/disponibilidad?fecha=2026-12-24'
+    );
+    expect(solicitudApiRelativa.request.withCredentials).toBeTrue();
+    solicitudApiRelativa.flush([]);
   });
 
   it('refresca mediante cookies y reintenta la petición original', () => {

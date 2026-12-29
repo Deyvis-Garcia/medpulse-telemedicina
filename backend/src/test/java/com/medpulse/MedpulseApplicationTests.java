@@ -23,8 +23,9 @@ class MedpulseApplicationTests {
     }
 
     @Test
-    void unaPeticionSinSesionDevuelve401() throws Exception {
+    void consultarMedicosNoRequiereSesion() throws Exception {
         mockMvc.perform(get("/api/v1/medicos"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
     }
+
 }

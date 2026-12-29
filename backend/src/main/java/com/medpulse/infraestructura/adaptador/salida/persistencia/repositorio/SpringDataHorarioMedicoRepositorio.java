@@ -7,4 +7,5 @@ import java.util.UUID;
 
 public interface SpringDataHorarioMedicoRepositorio extends JpaRepository<HorarioMedicoEntidadJpa, UUID> {
     List<HorarioMedicoEntidadJpa> findByMedicoIdAndDiaSemana(UUID medicoId, int diaSemana);
+    List<HorarioMedicoEntidadJpa> findByMedicoIdOrderByDiaSemanaAscHoraInicioAsc(UUID medicoId);
 }

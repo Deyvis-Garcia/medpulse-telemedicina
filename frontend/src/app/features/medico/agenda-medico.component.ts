@@ -51,6 +51,7 @@ export class AgendaMedicoComponent implements OnInit {
       .filter((cita) =>
         cita.fechaCita >= this.fechaDesde.value &&
         cita.fechaCita >= this.fechaHoy &&
+        (cita.estado === 'CONFIRMADA' || cita.estado === 'PENDIENTE') &&
         cita.nombrePaciente.toLocaleLowerCase().includes(termino)
       )
       .sort((primera, segunda) =>
@@ -59,11 +60,13 @@ export class AgendaMedicoComponent implements OnInit {
       );
   }
 
-  get citasPasadas(): CitaDetallada[] {
+  get citasHistorial(): CitaDetallada[] {
     const termino = this.busquedaPaciente.value.trim().toLocaleLowerCase();
     return this.citas
       .filter((cita) =>
-        cita.fechaCita < this.fechaHoy &&
+        (cita.fechaCita < this.fechaHoy ||
+          cita.estado === 'COMPLETADA' ||
+          cita.estado === 'CANCELADA') &&
         cita.nombrePaciente.toLocaleLowerCase().includes(termino)
       )
       .sort((primera, segunda) =>
@@ -79,13 +82,16 @@ export class AgendaMedicoComponent implements OnInit {
   cargarAgenda(): void {
     this.cargandoAgenda = true;
     this.errorAgenda = null;
-    this.servicioCitas.listarAgendaMedico().subscribe({
+    this.servicioCitas.listarAgendaMedico(this.fechaDesde.value).subscribe({
       next: (citas) => {
         this.citas = citas;
         this.cargandoAgenda = false;
       },
       error: (error: unknown) => {
-        this.errorAgenda = this.obtenerMensajeError(error, 'No se pudo cargar la agenda.');
+        console.error('Error al cargar la agenda médica:', error);
+        this.errorAgenda = error instanceof HttpErrorResponse
+          ? this.obtenerMensajeError(error, 'No se pudo cargar la agenda.')
+          : null;
         this.cargandoAgenda = false;
       }
     });

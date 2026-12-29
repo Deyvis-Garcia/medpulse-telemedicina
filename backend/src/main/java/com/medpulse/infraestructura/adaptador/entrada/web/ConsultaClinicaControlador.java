@@ -13,6 +13,7 @@ import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.Sp
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataMedicoRepositorio;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataNotaMedicaRepositorio;
 import com.medpulse.infraestructura.adaptador.salida.persistencia.repositorio.SpringDataUsuarioRepositorio;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -77,7 +78,8 @@ public class ConsultaClinicaControlador {
     @PreAuthorize("hasRole('MEDICO')")
     public ResponseEntity<List<CitaDetalladaDto>> obtenerAgendaMedico(
             Authentication auth,
-            @RequestParam(name = "desdeFecha", required = false) LocalDate desdeFecha) {
+            @RequestParam(name = "desdeFecha", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desdeFecha) {
         MedicoEntidadJpa medico = buscarMedicoAutenticado(auth);
         List<CitaMedicaEntidadJpa> citas = desdeFecha == null
                 ? citaJpaRepo.findByMedicoIdOrderByFechaCitaAscHoraInicioAsc(medico.getId())

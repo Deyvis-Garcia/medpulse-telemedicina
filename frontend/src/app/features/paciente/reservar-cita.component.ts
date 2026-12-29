@@ -18,6 +18,7 @@ import { ServicioCitas } from '../../core/servicios/citas.service';
 })
 export class ReservarCitaComponent implements OnInit {
   private readonly servicioCitas = inject(ServicioCitas);
+  private solicitudDisponibilidadId = 0;
 
   readonly especialidadId = new FormControl('', { nonNullable: true });
   readonly medicoId = new FormControl('', { nonNullable: true });
@@ -65,11 +66,20 @@ export class ReservarCitaComponent implements OnInit {
   cambioMedico(): void {
     this.limpiarDisponibilidad();
     this.reservaConfirmada = null;
+    if (!this.fecha.value) {
+      this.fecha.setValue(this.obtenerFechaLocal());
+    }
+    if (this.medicoId.value && this.fecha.valid) {
+      this.cargarDisponibilidad();
+    }
   }
 
   cambioFecha(): void {
     this.limpiarDisponibilidad();
     this.reservaConfirmada = null;
+    if (this.medicoId.value && this.fecha.valid) {
+      this.cargarDisponibilidad();
+    }
   }
 
   seleccionarBloque(bloque: BloqueHorario): void {
@@ -94,14 +104,23 @@ export class ReservarCitaComponent implements OnInit {
     this.cargandoDisponibilidad = true;
     this.disponibilidadCargada = false;
     this.bloques = [];
+    const solicitudId = ++this.solicitudDisponibilidadId;
     this.servicioCitas.obtenerDisponibilidad(this.medicoId.value, this.fecha.value).subscribe({
-      next: (bloques) => {
-        this.bloques = bloques;
+      next: (data) => {
+        if (solicitudId !== this.solicitudDisponibilidadId) {
+          return;
+        }
+        console.log('Disponibilidad recibida:', data);
+        this.bloques = data;
         this.disponibilidadCargada = true;
         this.cargandoDisponibilidad = false;
       },
-      error: (error: unknown) => {
-        this.error = this.obtenerMensajeError(error, 'No se pudieron cargar los horarios.');
+      error: (err: unknown) => {
+        if (solicitudId !== this.solicitudDisponibilidadId) {
+          return;
+        }
+        console.error('Error disponibilidad:', err);
+        this.error = this.obtenerMensajeError(err, 'No se pudieron cargar los horarios.');
         this.cargandoDisponibilidad = false;
       }
     });
@@ -153,6 +172,8 @@ export class ReservarCitaComponent implements OnInit {
   }
 
   private limpiarDisponibilidad(): void {
+    this.solicitudDisponibilidadId++;
+    this.cargandoDisponibilidad = false;
     this.horaInicio.setValue('');
     this.bloques = [];
     this.disponibilidadCargada = false;
@@ -171,8 +192,10 @@ export class ReservarCitaComponent implements OnInit {
   }
 
   private formatearFechaLocal(fecha: Date): string {
-    const desplazamiento = fecha.getTimezoneOffset() * 60000;
-    return new Date(fecha.getTime() - desplazamiento).toISOString().slice(0, 10);
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
   }
 
   private obtenerMensajeError(error: unknown, mensajePredeterminado: string): string {
